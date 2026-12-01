@@ -172,7 +172,9 @@ def create_app(
             return run_and_log(question, "catalog", lambda: catalog_result(backend, *intent))
 
         def work():
-            result = pipeline.answer(question, backend)
+            # Generate and validate the SQL without running it; the client offers a
+            # separate "Run this query" action that executes it via /api/sql.
+            result = pipeline.answer(question, backend, dry_run=True)
             return {
                 "status": result.status, "reason": result.reason, "sql": result.sql,
                 "rows": result.rows, "columns": result.columns, "parsed": result.parsed,

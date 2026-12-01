@@ -97,6 +97,15 @@ class SchemaShieldSmokeTest(unittest.TestCase):
                 self.assertEqual((result.status, result.repair_attempts), ("rejected", 0))
         self.assertIn("employees", load_schema(self.path))
 
+    def test_dry_run_validates_without_executing(self):
+        result = SchemaShield(lambda *_: QUERY).answer(QUESTION, self.path, "D", dry_run=True)
+        self.assertEqual((result.status, result.sql, result.rows), ("ok", QUERY, []))
+
+    def test_dry_run_still_reports_preflight_failures(self):
+        pipeline = SchemaShield(lambda *_: "SELECT full_name FROM employees", repair_mode="legacy")
+        result = pipeline.answer("List names", self.path, "D", dry_run=True)
+        self.assertEqual((result.status, result.repair_attempts), ("invalid_sql", 0))
+
     def test_output_limit(self):
         with self.assertRaises(ExecutionLimit):
             execute_read_query(self.path, QUERY, load_schema(self.path), max_rows=1)

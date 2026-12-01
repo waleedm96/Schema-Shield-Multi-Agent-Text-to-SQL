@@ -59,7 +59,11 @@ function renderGuardTrace(result) {
     invalid_sql: result.parsed ? "preflight" : "policy",
     execution_error: "execute", execution_limit: "execute", database_error: "execute",
   }[result.status] ?? null;
-  const reached = failedAt ? order.indexOf(failedAt) : order.length;
+  // A generated-SQL draft (source "question", status "ok") stops before Execute by
+  // design -- it is validated but not yet run. That is a deferral, not a failure.
+  const deferredAt = !failedAt && hasGenerate && result.status === "ok" ? "execute" : null;
+  const stopAt = failedAt ?? deferredAt;
+  const reached = stopAt ? order.indexOf(stopAt) : order.length;
   trace.hidden = false;
   trace.querySelectorAll(".guard-step").forEach((el) => {
     const step = el.dataset.step;
@@ -69,7 +73,7 @@ function renderGuardTrace(result) {
     }
     el.hidden = false;
     const index = order.indexOf(step);
-    el.dataset.state = index < reached ? "pass" : index === reached ? "fail" : "pending";
+    el.dataset.state = index < reached ? "pass" : index === reached && failedAt ? "fail" : "pending";
   });
 }
 
@@ -122,7 +126,7 @@ function enableWorkspace() {
   const textarea = get("question");
   const table = get("results-table");
   const reportButtons = [...document.querySelectorAll("[data-report]")];
-  const controls = [get("run-question"), get("list-tables"), ...reportButtons, ...inputModes];
+  const controls = [get("run-question"), get("list-tables"), get("run-generated-sql"), ...reportButtons, ...inputModes];
 
   function changeInputMode(mode) {
     if (mode === state.mode) return;
@@ -179,26 +183,32 @@ function enableWorkspace() {
     const rows = resultRows();
     const columns = result.columns || [];
     const failed = result.status !== "ok";
+    const isDraft = result.source === "question" && !failed;
     const inTable = state.pane === "table";
     get("result-title").textContent = result.title;
     get("result-description").textContent = result.description;
     get("result-description").hidden = !result.description;
     get("result-source").textContent = {
-      report: "Saved report", question: "Generated query", sql: "Direct SQL", catalog: "Catalog lookup",
+      report: "Saved report", question: isDraft ? "Generated SQL (not run)" : "Generated query",
+      sql: "Direct SQL", catalog: "Catalog lookup",
     }[result.source];
-    get("row-count").textContent = failed ? "Query issue" : `${integer.format(rows.length)} ${rows.length === 1 ? "row" : "rows"}`;
+    get("row-count").textContent = failed || isDraft ? "" : `${integer.format(rows.length)} ${rows.length === 1 ? "row" : "rows"}`;
     get("result-error").textContent = result.reason || "The query could not complete.";
     get("result-error").hidden = !failed;
+    get("draft-note").hidden = !isDraft;
+    get("run-generated-sql").hidden = !isDraft;
     get("result-sql").textContent = result.sql || (result.source === "catalog"
       ? "This lookup used the live data dictionary." : "No SQL was returned.");
     const catalogLink = get("catalog-link");
     catalogLink.hidden = !result.catalog_table && !result.list_tables;
     catalogLink.href = result.catalog_table ? `/schema?table=${encodeURIComponent(result.catalog_table)}` : "/schema";
     catalogLink.textContent = result.catalog_table ? "Open table" : "Browse schema";
+    get("export-csv").hidden = isDraft;
     get("export-csv").disabled = failed || !rows.length;
-    get("pane-table").hidden = !inTable;
-    get("pane-sql").hidden = inTable;
-    get("result-footer").hidden = !inTable || rows.length <= pageSize;
+    get("result-tools").hidden = isDraft;
+    get("pane-table").hidden = !inTable || isDraft;
+    get("pane-sql").hidden = inTable && !isDraft;
+    get("result-footer").hidden = !inTable || isDraft || rows.length <= pageSize;
     get("empty-rows").textContent = failed ? "No result was returned." : "The query returned no matching rows.";
     get("empty-rows").hidden = rows.length > 0;
     table.hidden = !rows.length;
@@ -290,7 +300,8 @@ function enableWorkspace() {
       if (!response.ok) throw new Error(result.error || "The request failed.");
       Object.assign(state, {result, pane: "table", sort: null, page: 0});
       render();
-      get("activity").textContent = result.status === "ok" ? "Results ready." : "The query needs attention. See the result panel.";
+      get("activity").textContent = result.status !== "ok" ? "The query needs attention. See the result panel."
+        : result.source === "question" ? "SQL generated. Review it, then run it." : "Results ready.";
       if (window.matchMedia("(max-width: 935px)").matches) get("results").scrollIntoView({block: "start"});
     } catch (error) {
       get("activity").textContent = error instanceof Error ? error.message : "Dashboard request failed.";
@@ -309,7 +320,7 @@ function enableWorkspace() {
       if (input) run("/api/sql", {sql: input}, "Checking and running SQL…");
       else get("activity").textContent = "Enter a read-only SQL statement.";
     } else if (input) {
-      run("/api/ask", {question: input}, "Running your question…");
+      run("/api/ask", {question: input}, "Generating SQL…");
     } else {
       get("activity").textContent = "Enter a business question.";
     }
@@ -317,6 +328,9 @@ function enableWorkspace() {
   inputModes.forEach((button) => button.addEventListener("click", () => changeInputMode(button.dataset.inputMode)));
   get("list-tables").addEventListener("click", () => {
     run("/api/ask", {question: "List all tables"}, "Loading the data dictionary…");
+  });
+  get("run-generated-sql").addEventListener("click", () => {
+    run("/api/sql", {sql: state.result.sql}, "Running the generated SQL…");
   });
   textarea.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {

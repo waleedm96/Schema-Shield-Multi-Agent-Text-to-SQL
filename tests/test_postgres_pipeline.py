@@ -35,6 +35,10 @@ class PostgresSmokeTest(unittest.TestCase):
         result = SchemaShield(model).answer(QUESTION, self.demo)
         self.assertEqual((result.status, result.rows), ("ok", [("Ana",), ("Lina",)]), result.reason)
 
+    def test_dry_run_validates_without_executing(self):
+        result = SchemaShield(lambda *_: "SELECT e.name" + JOIN).answer(QUESTION, self.demo, dry_run=True)
+        self.assertEqual((result.status, result.rows), ("ok", []), result.reason)
+
     def test_renamed_schema_detects_stale_column_and_exposes_current_column(self):
         pipeline = SchemaShield(lambda *_: "SELECT e.name" + JOIN, repair_mode="guided")
         stale = pipeline.answer(QUESTION, self.renamed)

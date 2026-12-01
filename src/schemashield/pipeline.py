@@ -55,7 +55,7 @@ class SchemaShield:
 
     def answer(
         self, question: str, path: Path | DatabaseBackend, config: str = "D",
-        *, schema: Schema | None = None,
+        *, schema: Schema | None = None, dry_run: bool = False,
     ) -> Result:
         start = time.monotonic()
         settings = CONFIGS[config]
@@ -86,7 +86,7 @@ class SchemaShield:
                     raise QueryRejected("The model declined the request.")
                 query = parse_read_query(result.sql, dialect)
                 result.parsed = True
-                result.rows = backend.execute(query, result.sql, schema, preflight=settings.preflight)
+                result.rows = backend.execute(query, result.sql, schema, preflight=settings.preflight, dry_run=dry_run)
             except QueryRejected as exc:
                 result.status, result.reason = "rejected", str(exc)
                 break

@@ -131,7 +131,7 @@ class PostgresBackend:
         except (UnsupportedError, RecursionError) as exc:
             raise InvalidSQL("PostgreSQL could not render the parsed query.") from exc
 
-    def execute(self, query: exp.Query, _sql_text: str, schema: Schema, *, preflight: bool) -> RowSet:
+    def execute(self, query: exp.Query, _sql_text: str, schema: Schema, *, preflight: bool, dry_run: bool = False) -> RowSet:
         statement = self.prepare_query(query, schema)
         preparing = False
         try:
@@ -139,10 +139,12 @@ class PostgresBackend:
                 db.execute("SET LOCAL search_path TO pg_catalog")
                 db.execute("SET LOCAL statement_timeout = '3s'")
                 db.execute("SET LOCAL lock_timeout = '1s'")
-                if preflight:
+                if preflight or dry_run:
                     preparing = True
                     db.execute(sql.SQL("EXPLAIN ") + sql.SQL(statement)).close()
                     preparing = False
+                if dry_run:
+                    return RowSet((), ())
                 with db.cursor("schemashield_result") as cursor:
                     cursor.execute(statement)
                     rows = cursor.fetchmany(10_001)

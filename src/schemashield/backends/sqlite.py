@@ -44,7 +44,7 @@ unixepoch upper
 
 
 def execute_read_query(
-    path: Path, sql: str, schema: Schema, *, preflight: bool = False,
+    path: Path, sql: str, schema: Schema, *, preflight: bool = False, dry_run: bool = False,
     timeout: float = 3.0, max_rows: int = 10_000,
 ) -> Rows:
     allowed_tables = {name.casefold() for name in schema}
@@ -66,13 +66,15 @@ def execute_read_query(
         db.execute("PRAGMA trusted_schema = OFF")
         db.set_authorizer(authorize)
         db.set_progress_handler(lambda: int(time.monotonic() >= deadline), 1000)
-        preparing = preflight
+        preparing = preflight or dry_run
         try:
             if preparing:
                 # Resolve names using SQLite's own rules, including its legacy quoted strings.
                 # EXPLAIN compiles the statement without running the query.
                 db.execute("EXPLAIN " + sql).close()
                 preparing = False
+            if dry_run:
+                return []
             rows = db.execute(sql).fetchmany(max_rows + 1)
         except sqlite3.Error as exc:
             if denied or getattr(exc, "sqlite_errorcode", None) == sqlite3.SQLITE_READONLY:
@@ -99,8 +101,8 @@ class SQLiteBackend:
     def load_schema(self) -> Schema:
         return load_schema(self.path)
 
-    def execute(self, _query: exp.Query, sql_text: str, schema: Schema, *, preflight: bool) -> Rows:
+    def execute(self, _query: exp.Query, sql_text: str, schema: Schema, *, preflight: bool, dry_run: bool = False) -> Rows:
         try:
-            return execute_read_query(self.path, sql_text, schema, preflight=preflight)
+            return execute_read_query(self.path, sql_text, schema, preflight=preflight, dry_run=dry_run)
         except sqlite3.OperationalError as exc:
             raise DatabaseQueryError(str(exc)) from exc

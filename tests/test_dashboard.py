@@ -33,7 +33,10 @@ class DashboardTest(unittest.TestCase):
     def test_dashboard_records_successes_and_issues_across_app_instances(self):
         from schemashield.web import create_app
 
-        def answer(question, _backend):
+        dry_run_calls = []
+
+        def answer(question, _backend, dry_run=False):
+            dry_run_calls.append(dry_run)
             if question == "Order count":
                 return Result(status="ok", sql="SELECT count(*) FROM sales_orders",
                               rows=RowSet([(24_000,)], ("count",)))
@@ -49,6 +52,7 @@ class DashboardTest(unittest.TestCase):
             successful = client.post("/api/ask", json={"question": "Order count"}).json
             self.assertEqual(successful["columns"], ["count"])
             self.assertEqual(successful["rows"], [[24_000]])
+            self.assertEqual(dry_run_calls, [True])
             failed = client.post("/api/ask", json={"question": "Out of scope column"}).json
             self.assertEqual(failed["status"], "invalid_sql")
 

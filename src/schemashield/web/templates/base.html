@@ -35,6 +35,10 @@
     <symbol id="i-cross" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   </svg>
   {% macro icon(name) %}<svg class="icon" aria-hidden="true"><use href="#i-{{ name }}"></use></svg>{% endmacro %}
+  <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false" aria-label="Toggle dark mode">
+    <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
+    <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
+  </button>
   <div class="layout">
     <aside class="rail">
       <a class="brand" href="{{ url_for('workspace') }}">
@@ -46,11 +50,6 @@
         <a href="{{ url_for('schema_explorer') }}" {% if active == 'schema' %}aria-current="page"{% endif %}>{{ icon('data') }} Schema explorer</a>
         <a href="{{ url_for('logs') }}" {% if active == 'logs' %}aria-current="page"{% endif %}>{{ icon('log') }} Execution logs</a>
       </nav>
-      <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false">
-        <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"></use></svg>
-        <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"></use></svg>
-        <span>Theme</span>
-      </button>
       <div class="rail-foot">
         <span class="rail-database">{{ icon('data') }}</span>
         <div><strong>Enterprise database</strong><small>schemashield_enterprise</small></div>
