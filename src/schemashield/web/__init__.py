@@ -113,32 +113,10 @@ def create_app(
             "sql": statement, "elapsed_ms": round((monotonic() - started) * 1000),
         }
 
-    def dashboard_facts() -> dict:
-        # These are fixed application queries, executed as the dashboard reader.
-        with backend.connect() as db:
-            db.execute("SET LOCAL statement_timeout = '3s'")
-            counts = db.execute("""
-                SELECT (SELECT count(*) FROM enterprise.sales_orders),
-                       (SELECT count(*) FROM enterprise.warehouses),
-                       (SELECT sum(i.net_amount) FROM enterprise.sales_order_items AS i
-                        JOIN enterprise.sales_orders AS o USING (order_id)
-                        WHERE o.order_status = 'delivered' AND o.ordered_at >= DATE '2025-01-01'
-                          AND o.ordered_at < DATE '2026-01-01')
-            """).fetchone()
-        return {
-            "orders": f"{counts[0]:,}", "warehouses": f"{counts[1]:,}",
-            "net_sales": f"{counts[2] or 0:,.2f}",
-        }
-
     @app.get("/")
     def workspace():
-        try:
-            facts = dashboard_facts()
-        except psycopg.Error:
-            app.logger.exception("Dashboard facts unavailable")
-            facts = None
         return render_template(
-            "workspace.html", active="workspace", facts=facts,
+            "workspace.html", active="workspace",
             reports=REPORTS, examples=EXAMPLES, sql_examples=SQL_EXAMPLES, result=saved_report("regional_revenue"),
         )
 

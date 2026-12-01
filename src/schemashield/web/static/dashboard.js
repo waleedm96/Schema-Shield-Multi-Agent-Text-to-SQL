@@ -42,26 +42,6 @@ function enableThemeToggle() {
   });
 }
 
-function animateMetrics() {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  document.querySelectorAll(".metric strong").forEach((el) => {
-    const raw = el.textContent.trim();
-    const target = Number(raw.replace(/,/g, ""));
-    if (!Number.isFinite(target) || target === 0) return;
-    const decimals = raw.includes(".") ? 2 : 0;
-    const start = performance.now();
-    const duration = 700;
-    function tick(now) {
-      const progress = Math.min(1, (now - start) / duration);
-      const eased = 1 - (1 - progress) ** 3;
-      el.textContent = (target * eased).toLocaleString("en", {minimumFractionDigits: decimals, maximumFractionDigits: decimals});
-      if (progress < 1) requestAnimationFrame(tick);
-      else el.textContent = raw;
-    }
-    requestAnimationFrame(tick);
-  });
-}
-
 const GUARD_STEPS_WITH_GENERATE = ["generate", "policy", "preflight", "execute"];
 const GUARD_STEPS_DIRECT = ["policy", "preflight", "execute"];
 
@@ -380,4 +360,3 @@ enableSchemaSearch();
 formatLogTimes();
 enableWorkspace();
 enableThemeToggle();
-animateMetrics();
