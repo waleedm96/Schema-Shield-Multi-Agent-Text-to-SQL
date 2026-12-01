@@ -1,8 +1,10 @@
-# SchemaShield
+# Schema-Shield-Multi-Agent-Text-to-SQL
 
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Tests: 24 passing](https://img.shields.io/badge/tests-24%20passing-brightgreen)
+
+Multi-agent Text-to-SQL system that generates, validates, and refines schema-aware SQL from natural-language questions.
 
 SchemaShield converts natural-language questions into read-only SQL for SQLite and PostgreSQL. The Flask dashboard displays live results, the PostgreSQL data dictionary, and execution history.
 
