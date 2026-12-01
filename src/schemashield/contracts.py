@@ -1,0 +1,54 @@
+"""Shared data structures and interfaces."""
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Protocol
+
+from sqlglot import exp
+
+
+@dataclass(frozen=True)
+class Table:
+    columns: dict[str, str]
+    foreign_keys: tuple[tuple[str, str, str], ...]
+
+
+Schema = dict[str, Table]
+Model = Callable[[str, str], str]
+Rows = list[tuple]
+
+
+class RowSet(list[tuple]):
+    """Result rows with column labels provided by the database driver."""
+
+    def __init__(self, rows=(), columns: tuple[str, ...] = ()):
+        super().__init__(rows)
+        self.columns = columns
+
+
+class DatabaseBackend(Protocol):
+    dialect: str
+    prompt_dialect: str
+
+    def load_schema(self) -> Schema: ...
+
+    def execute(self, query: exp.Query, sql_text: str, schema: Schema, *, preflight: bool) -> Rows: ...
+
+
+@dataclass
+class Result:
+    status: str = "model_error"
+    sql: str = ""
+    rows: Rows | None = None
+    reason: str = ""
+    retrieved_tables: list[str] = field(default_factory=list)
+    model_calls: int = 0
+    repair_attempts: int = 0
+    first_repair_error: str = ""
+    parsed: bool = False
+    elapsed_ms: float = 0.0
+
+    @property
+    def columns(self) -> tuple[str, ...]:
+        return self.rows.columns if isinstance(self.rows, RowSet) else ()

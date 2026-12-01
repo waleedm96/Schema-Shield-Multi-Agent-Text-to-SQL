@@ -1,0 +1,20 @@
+	
+Hi all,
+
+Our final project deadline is December 2. We will use our last class that day for group project presentations. Each group will have 10 minutes to present. You will need to submit your slides after the presentation.
+
+A written project report is not required. Your project grade will be based primarily on your presentation, considering the work completed, the quality of your evaluation and analysis, and how clearly you explain your findings.
+
+Please use the following structure to plan your presentation. The timings are approximate:
+
+Problem and motivation — 2 minutes: What problem are you addressing, why does it matter, and what is your project’s goal?
+
+Approach — 3 minutes: What did you do, how does your approach work, and what did your group implement or contribute?
+
+Evaluation, results, and analysis — 4 minutes: How did you evaluate your work, what are the main results, and what do they tell you?
+
+Conclusion and limitations — 1 minute: Summarize your main takeaway and the most important limitation of your work.
+
+Focus on a clear account of your work and what the evidence supports. A result that differs from your expectations can still be valuable if you analyze it carefully.
+
+I have also compiled a table containing the information for all students who have submitted a project proposal so far. Please check your entry and let me know promptly if anything is missing or incorrect.

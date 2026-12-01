@@ -1,0 +1,14 @@
+.venv/
+.runtime/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.env
+data/
+/results/*
+!/results/README.md
+!/results/spider.json
+!/results/repair_first_pass.json
+!/results/repair_revised.json

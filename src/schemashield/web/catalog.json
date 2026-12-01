@@ -1,0 +1,47 @@
+{
+  "Organization": {
+    "regions": "Geographic sales and operations regions. Connects customers, suppliers, and facilities for regional reporting.",
+    "facilities": "Physical offices and distribution sites, including their region, operating type, and facility code.",
+    "warehouses": "Warehouse capacity by facility. Links inventory snapshots, shipments, purchase orders, and returns.",
+    "departments": "Organizational teams such as Finance, Procurement, Logistics, and Customer Support.",
+    "employees": "Staff assigned to facilities and departments, with hire dates and a self-referencing manager hierarchy."
+  },
+  "Customers & catalog": {
+    "customers": "Customer accounts categorized as retail, small business, or enterprise, with their join dates.",
+    "customer_locations": "Primary and secondary shipping locations for each customer. Connects sales destinations to regions.",
+    "products": "The item catalog, including SKU, product category, reference list price, and active status.",
+    "product_categories": "The product hierarchy. Leaf categories roll up into parent groups such as Computing and Industrial.",
+    "promotions": "Time-bound discount rates applied to eligible sales order lines."
+  },
+  "Sales & fulfillment": {
+    "sales_channels": "Order origination channels, including Online, Direct Sales, Marketplace, and Partner.",
+    "sales_orders": "One row per order with the customer, shipping destination, channel, order date, and fulfillment status.",
+    "sales_order_items": "Individual lines belonging to an order. Stores product, quantity, unit price, promotion, discount, and calculated net amount.",
+    "carriers": "Shipping and logistics providers responsible for shipment delivery.",
+    "shipments": "Shipments dispatched from warehouses. An order can ship in multiple parts, with separate promised and actual delivery times.",
+    "shipment_items": "Order lines assigned to each shipment, including the quantity dispatched.",
+    "shipment_events": "Chronological dispatch, transit, and delivery scans for a shipment."
+  },
+  "Finance & returns": {
+    "invoices": "One invoice per billed order, with issue date, payment deadline, net amount, taxes, and generated invoice total.",
+    "payments": "Individual payments against invoices, including partial and split settlements, payment method, and payment date.",
+    "customer_returns": "Return cases associated with delivered orders, from request through approval or refund.",
+    "return_items": "Returned order lines with quantities, reasons, and line-level return amounts.",
+    "refunds": "Completed financial refunds for approved returns, with settlement date and total refunded amount."
+  },
+  "Supply & inventory": {
+    "suppliers": "Procurement partners with geographic regions and supplier tiers.",
+    "supplier_products": "Supplier-to-product agreements that define contracted unit costs and lead times.",
+    "inventory_levels": "Stock snapshot keyed by warehouse and product, including units on hand, reservation, and reorder point.",
+    "inventory_movements": "Dated inbound, outbound, and adjustment movements for warehouse-product pairs.",
+    "purchase_orders": "Purchase orders with the supplier, receiving warehouse, buyer, expected date, and receipt status.",
+    "purchase_order_items": "Ordered products and quantities for each purchase order, tied to the supplier's catalog.",
+    "goods_receipts": "Receiving documents that record when a purchase order arrived.",
+    "goods_receipt_items": "Actual quantities received against each purchase order line, including partial fulfillment."
+  },
+  "Customer support": {
+    "service_levels": "Service commitments and their target resolution time in hours.",
+    "support_tickets": "Customer support cases with topic, assigned employee, service commitment, and resolution timeline.",
+    "support_ticket_events": "The chronological opened, assigned, and resolved events associated with a support case."
+  }
+}

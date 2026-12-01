@@ -1,0 +1,93 @@
+# SchemaShield
+
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
+![Tests: 24 passing](https://img.shields.io/badge/tests-24%20passing-brightgreen)
+
+SchemaShield converts natural-language questions into read-only SQL for SQLite and PostgreSQL. The Flask dashboard displays live results, the PostgreSQL data dictionary, and execution history.
+
+## Open the dashboard
+
+In the prepared Windows workspace, run from the project root:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[dashboard]"
+.\.venv\Scripts\python.exe scripts\enterprise_db.py dashboard
+```
+
+Open [127.0.0.1:8050](http://127.0.0.1:8050). The launcher starts the local model when needed and connects to the enterprise database. The workspace includes five saved reports, natural-language and direct SQL modes, sortable results, and CSV export. Employees can click **List tables** to get the live catalog with descriptions and links. Schema Explorer documents all 33 tables and shows live PostgreSQL columns, keys, and sample records. Execution Logs record successful and failed dashboard runs.
+
+## Quick start
+
+Use Python 3.11 or newer. From the project root on Windows PowerShell:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e .
+.\.venv\Scripts\python.exe -m schemashield --help
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+With the environment activated, use `python -m schemashield` or the installed `schemashield` command. Install `".[postgres]"` for the PostgreSQL adapter or `".[embeddings]"` for Sentence Transformers retrieval.
+
+## Run the enterprise PostgreSQL database
+
+The prepared Windows workspace includes a persistent PostgreSQL dataset with **33 tables and 456,819 synthetic rows** across sales, shipping, finance, procurement, inventory, returns, and support.
+
+```powershell
+.\.venv\Scripts\python.exe scripts\enterprise_db.py setup
+.\.venv\Scripts\python.exe scripts\enterprise_db.py ask "How many sales orders are there?"
+.\.venv\Scripts\python.exe scripts\enterprise_db.py report regional_revenue
+```
+
+Setup can be repeated against the installed dataset. The `ask` command starts the packaged local model when there is no inference endpoint configured, then connects SchemaShield using a read-only PostgreSQL login. See the [enterprise database guide](docs/enterprise-database.md) for the schema, connection details, and multi-table reports.
+
+## Run the lightweight SQLite demo
+
+Set `SCHEMASHIELD_BASE_URL` to a chat-completions API base URL, typically ending in `/v1`, and `SCHEMASHIELD_MODEL` to its model ID. Set `SCHEMASHIELD_API_KEY` if the inference server requires it.
+
+```powershell
+.\.venv\Scripts\python.exe scripts\create_demo_db.py .runtime\demo.sqlite
+.\.venv\Scripts\python.exe -m schemashield ask .runtime\demo.sqlite "Which employees have a team?"
+```
+
+Omit the question to open an interactive prompt. The CLI prints the SQL, execution status, result rows, and model-call count. See the [operations guide](docs/operations.md) for local inference and the PostgreSQL demo.
+
+## Project layout
+
+| Path | Contents |
+| --- | --- |
+| `src/schemashield/` | Pipeline, retrieval, repair, model client, SQL policy, and CLI |
+| `src/schemashield/web/` | Flask app, table catalog, execution history, templates, and frontend assets |
+| `src/schemashield/backends/` | SQLite and PostgreSQL schema inspection and query execution |
+| `src/schemashield/evaluation/` | Spider evaluation and paired repair replay |
+| `tests/` | Pipeline checks and synthetic database fixtures |
+| `database/enterprise/` | PostgreSQL schema, deterministic seed data, indexes, and analytical reports |
+| `scripts/` | Local database and demo commands |
+| `docs/` | Architecture, operations, course references, and benchmark report |
+| `results/` | Recorded benchmark data and run provenance |
+| `.github/workflows/` | Package build and SQLite and PostgreSQL checks |
+
+## Evaluation
+
+The recorded Spider run used the same 40 questions across four configurations. The full-schema baseline scored 23/40, retrieval scored 26/40, and the repair and full configurations each scored 25/40. The paired repair follow-up recorded zero correct recoveries on 13 failed queries. The CLI defaults to the original repair strategy and exposes experimental guided repair through `--repair-mode guided`.
+
+- [Benchmark guide](docs/evaluation.md)
+- [Word benchmark report](docs/reports/SchemaShield_Benchmark_Results.docx)
+- [Recorded run data](results/README.md)
+- [Architecture](docs/architecture.md)
+
+The project uses controlled benchmark and demo databases. See the operations guide for the database and inference configuration expected by the application.
+
+## Development
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m mypy src
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+## License
+
+[MIT](LICENSE)

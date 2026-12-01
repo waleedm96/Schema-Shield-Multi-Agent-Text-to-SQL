@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "schemashield"
+version = "0.1.0"
+description = "Schema-aware, read-only Text-to-SQL with SQLite and PostgreSQL evaluation."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = ["sqlglot==30.35.0"]
+
+[project.optional-dependencies]
+postgres = ["psycopg[binary]==3.3.9"]
+embeddings = ["sentence-transformers>=3"]
+dashboard = ["Flask>=3.1,<4", "waitress>=3,<4", "psycopg[binary]==3.3.9"]
+dev = ["ruff>=0.8", "mypy>=1.13"]
+
+[project.scripts]
+schemashield = "schemashield.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
+
+[tool.setuptools.package-data]
+"schemashield.web" = ["templates/*.html", "static/*", "catalog.json"]
+
+[tool.ruff]
+line-length = 140
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["SIM905"]  # the SQL function allowlists are kept as readable whitespace-separated blocks
+
+[tool.ruff.lint.isort]
+split-on-trailing-comma = false
+
+[tool.mypy]
+python_version = "3.11"
+packages = ["schemashield"]
+mypy_path = "src"
+ignore_missing_imports = true
+disallow_untyped_defs = false
+

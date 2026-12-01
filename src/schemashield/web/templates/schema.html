@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "base.html" import icon %}
+{% block title %}Schema explorer{% endblock %}
+{% block location %}Schema explorer{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div><h1>Schema explorer</h1><p>Table definitions, columns, keys, and sample records from PostgreSQL.</p></div>
+  {% if groups %}<span class="badge badge-blue"><code>enterprise</code> · {{ groups.values() | map('length') | sum }} tables</span>{% endif %}
+</section>
+{% if notice %}<p class="result-error">{{ notice }}</p>{% endif %}
+{% if selected %}
+<div class="schema-grid">
+  <aside class="card catalog">
+    <div class="card-heading"><div><h2>Tables</h2></div></div>
+    <label class="search" for="table-search">{{ icon('search') }}<input id="table-search" type="search" placeholder="Find a table" aria-label="Find a table"></label>
+    <nav class="table-groups" aria-label="Database tables">
+    {% for group, tables in groups.items() %}
+      <div class="table-group">
+        <p>{{ group }}</p>
+        {% for table in tables %}
+        <a data-table-name="{{ table.name }}" href="{{ url_for('schema_explorer', table=table.name) }}"{% if selected.name == table.name %} aria-current="page"{% endif %}>{{ table.name }}</a>
+        {% endfor %}
+      </div>
+    {% endfor %}
+    <p id="no-tables" class="empty" hidden>No matching tables.</p>
+    </nav>
+  </aside>
+  <div class="schema-detail">
+    <section class="card">
+      <header class="card-heading detail-heading">
+        <div><p class="section-label">{{ selected.group }}</p><h2><code>{{ selected.name }}</code></h2><p>{{ selected.description }}</p></div>
+        <span class="badge badge-blue">{{ "{:,}".format(row_count) }} rows</span>
+      </header>
+      <div class="subheading"><h3>Columns</h3><span class="muted">{{ selected.columns | length }} columns</span></div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Column</th><th scope="col">PostgreSQL type</th><th scope="col">Nullable</th><th scope="col">Attributes</th></tr></thead>
+          <tbody>
+          {% for column in selected.columns %}
+            {% set keys = namespace(foreign=false) %}
+            {% for relation in relationships if relation.source_table == selected.name and column.name in relation.source_columns %}{% set keys.foreign = true %}{% endfor %}
+            <tr><td><code>{{ column.name }}</code></td><td><code class="muted">{{ column.type }}</code></td><td>{{ 'Yes' if column.nullable else 'No' }}</td>
+            <td>{% if column.primary_key %}<span class="badge badge-blue">PK</span> {% endif %}{% if keys.foreign %}<span class="badge badge-purple">FK</span> {% endif %}{% if column.generated %}<span class="badge badge-teal">Generated</span>{% endif %}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="card">
+      <header class="card-heading"><div><h2>Relationships</h2><p>Foreign key constraints to and from this table.</p></div></header>
+      <div class="relationships">
+      {% for rel in relationships if rel.source_table == selected.name or rel.target_table == selected.name %}
+        <div class="relationship">
+          <a href="{{ url_for('schema_explorer', table=rel.source_table) }}"><strong>{{ rel.source_table }}</strong><code>{{ rel.source_columns | join(', ') }}</code></a>
+          <span>{{ icon('link') }}</span>
+          <a href="{{ url_for('schema_explorer', table=rel.target_table) }}"><strong>{{ rel.target_table }}</strong><code>{{ rel.target_columns | join(', ') }}</code></a>
+        </div>
+      {% else %}
+        <p class="empty">This table has no foreign key relationships in the selected schema.</p>
+      {% endfor %}
+      </div>
+    </section>
+    {% if sample %}
+    <section class="card">
+      <header class="card-heading"><div><h2>Sample rows</h2><p>{{ sample | length }} records from {{ selected.name }}.</p></div></header>
+      <div class="table-scroll">
+        <table>
+          <thead><tr>{% for column in selected.columns %}<th scope="col"><code>{{ column.name }}</code></th>{% endfor %}</tr></thead>
+          <tbody>{% for row in sample %}<tr>{% for value in row %}<td>{{ '—' if value is none else value }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+        </table>
+      </div>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

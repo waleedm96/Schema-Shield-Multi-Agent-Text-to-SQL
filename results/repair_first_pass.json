@@ -1,0 +1,704 @@
+{
+  "heldout_seed": 43,
+  "heldout_indices": [
+    40,
+    307,
+    745,
+    815,
+    153,
+    1022,
+    496,
+    395,
+    718,
+    748,
+    846,
+    104,
+    487,
+    641,
+    534,
+    651,
+    20,
+    551,
+    464,
+    618,
+    398,
+    667,
+    910,
+    1009
+  ],
+  "summary": {
+    "baseline_errors": {
+      "questions": 6,
+      "initial_correct": 0,
+      "initial_execution_errors": 6,
+      "strategies": {
+        "legacy_C": {
+          "attempted": 6,
+          "recovered": 0,
+          "executed": 1
+        },
+        "guided_C": {
+          "attempted": 6,
+          "recovered": 0,
+          "executed": 0
+        },
+        "guided_D": {
+          "attempted": 6,
+          "recovered": 0,
+          "executed": 0
+        }
+      }
+    },
+    "heldout": {
+      "questions": 24,
+      "initial_correct": 11,
+      "initial_execution_errors": 7,
+      "strategies": {
+        "legacy_C": {
+          "attempted": 7,
+          "recovered": 0,
+          "executed": 0
+        },
+        "guided_C": {
+          "attempted": 7,
+          "recovered": 0,
+          "executed": 0
+        },
+        "guided_D": {
+          "attempted": 7,
+          "recovered": 0,
+          "executed": 0
+        }
+      }
+    }
+  },
+  "records": [
+    {
+      "split": "baseline_errors",
+      "index": 178,
+      "database": "car_1",
+      "question": "What are the ids and names of all countries that either have more than 3 car makers or produce fiat model ?",
+      "initial_sql": "SELECT T1.CountryId ,  T1.CountryName FROM countries AS T1 JOIN car_makers AS T2 ON T1.CountryId = T2.Country JOIN car_names AS T3 ON T2.Id = T3.MakeId JOIN model_list AS T4 ON T2.Id = T4.Maker WHERE T4.Model = 'Fiat' GROUP BY T1.CountryId HAVING COUNT(T2.Id) > 3 UNION SELECT T1.CountryId ,  T1.CountryName FROM countries AS T1 JOIN car_names AS T3 ON T1.CountryId = T3.MakeId JOIN model_list AS T4 ON T2.Id = T4.Maker WHERE T4.Model = 'Fiat' GROUP BY T1.CountryId HAVING COUNT(T2.Id) > 3",
+      "initial_status": "execution_error",
+      "initial_correct": false,
+      "repairs": {
+        "legacy_C": {
+          "sql": "SELECT T1.CountryId ,  T1.CountryName FROM countries AS T1 JOIN car_makers AS T2 ON T1.CountryId = T2.Country JOIN car_names AS T3 ON T2.Id = T3.MakeId JOIN model_list AS T4 ON T2.Id = T4.Maker WHERE T4.Model = 'Fiat' GROUP BY T1.CountryId HAVING COUNT(T2.Id) > 3",
+          "status": "ok",
+          "reason": "",
+          "attempted": true,
+          "trigger": "no such column: T2.Id",
+          "correct": false
+        },
+        "guided_C": {
+          "sql": "REFUSE",
+          "status": "rejected",
+          "reason": "The model declined the request.",
+          "attempted": true,
+          "trigger": "no such column: T2.Id",
+          "correct": false
+        },
+        "guided_D": {
+          "sql": "REFUSE",
+          "status": "rejected",
+          "reason": "The model declined the request.",
+          "attempted": true,
+          "trigger": "no such column: T2.Id",
+          "correct": false
+        }
+      }
+    },
+    {
+      "split": "baseline_errors",
+      "index": 61,
+      "database": "pets_1",
+      "question": "Find the major and age of students who do not have a cat pet.",
+      "initial_sql": "SELECT T1.Major, T1.Age FROM Student AS T1 INNER JOIN Has_Pet AS T2 ON T1.StuID = T2.StuID WHERE T2.PetType != 'Cat'",
+      "initial_status": "execution_error",
+      "initial_correct": false,
+      "repairs": {
+        "legacy_C": {
+          "sql": "SELECT T1.Major, T1.Age FROM Student AS T1 INNER JOIN Has_Pet AS T2 ON T1.StuID = T2.StuID WHERE T2.PetType != 'Cat'",
+          "status": "execution_error",
+          "reason": "no such column: T2.PetType",
+          "attempted": true,
+          "trigger": "no such column: T2.PetType",
+          "correct": false
+        },
+        "guided_C": {
+          "sql": "REFUSE",
+          "status": "rejected",
+          "reason": "The model declined the request.",
+          "attempted": true,
+          "trigger": "no such column: T2.PetType",
+          "correct": false
+        },
+        "guided_D": {
+          "sql": "REFUSE",
+          "status": "rejected",
+          "reason": "The model declined the request.",
+          "attempted": true,
+          "trigger": "no such column: T2.PetType",
+          "correct": false
+        }
+      }
+    },
+    {
+      "split": "baseline_errors",
+      "index": 54,
+      "database": "pets_1",
+      "question": "How many dog pets are raised by female students?",
+      "initial_sql": "SELECT COUNT(T1.PetID) FROM Pets AS T1 INNER JOIN Student AS T2 ON T1.StuID = T2.StuID WHERE T2.Sex = 'F' AND T1.PetType = 'Dog'",
+      "initial_status": "execution_error",
+      "initial_correct": false,
+      "repairs": {
+        "legacy_C": {
+          "sql": "SELECT COUNT(T1.PetID) FROM Pets AS T1 INNER JOIN Student AS T2 ON T1.StuID = T2.StuID WHERE T2.Sex = 'F' AND T1.PetType = 'Dog'",
+          "status": "execution_error",
+          "reason": "no such column: T1.StuID",
+          "attempted": true,
+          "trigger": "no such column: T1.StuID",
+          "correct": false
+        },
+        "guided_C": {
+          "sql": "REFUSE",
+          "status": "rejected",
+          "reason": "The model declined the request.",
+          "attempted": true,
+          "trigger": "no such column: T1.StuID",
+          "correct": false
+        },
+        "guided_D": {
+          "sql": "REFUSE",
+          "status": "rejected",
+          "reason": "The model declined the request.",
+          "attempted": true,
+          "trigger": "no such column: T1.StuID",
+          "correct": false
+        }
+      }
+    },
+    {
+      "split": "baseline_errors",
+      "index": 919,
+      "database": "dog_kennels",
+      "question": "Find the states where both owners and professionals live.",
+      "initial_sql": "SELECT DISTINCT T1.state FROM Owners AS T1 INNER JOIN Professionals AS T2 ON T1.owner_id = T2.owner_id",
+      "initial_status": "execution_error",
+      "initial_correct": false,
+      "repairs": {
+        "legacy_C": {
+          "sql": "SELECT DISTINCT T1.state FROM Owners AS T1 INNER JOIN Professionals AS T2 ON T1.owner_id = T2.owner_id",
+          "status": "execution_error",
+          "reason": "no such column: T2.owner_id",
+          "attempted": true,
+          "trigger": "no such column: T2.owner_id",
+          "correct": false
+        },
+        "guided_C": {
+          "sql": "REFUSE",
+          "status": "rejected",
+          "reason": "The model declined the request.",
+          "attempted": true,
+          "trigger": "no such column: T2.owner_id",
+          "correct": false
+        },
+        "guided_D": {
+          "sql": "REFUSE",
+          "status": "rejected",
+          "reason": "The model declined the request.",
+          "attempted": true,
+          "trigger": "no such column: T2.owner_id",
+          "correct": false
+        }
+      }
+    },
+    {
+      "split": "baseline_errors",
+      "index": 778,
+      "database": "world_1",
+      "question": "What are the country codes for countries that do not speak English?",
+      "initial_sql": "SELECT Code FROM country WHERE Language != 'English'",
+      "initial_status": "execution_error",
+      "initial_correct": false,
+      "repairs": {
+        "legacy_C": {
+          "sql": "SELECT Code FROM country WHERE Language != 'English'",
+          "status": "execution_error",
+          "reason": "no such column: Language",
+          "attempted": true,
+          "trigger": "no such column: Language",
+          "correct": false
+        },
+        "guided_C": {
+          "sql": "SELECT Code FROM country WHERE Language != 'English'",
+          "status": "execution_error",
+          "reason": "no such column: Language",
+          "attempted": true,
+          "trigger": "no such column: Language",
+          "correct": false
+        },
+        "guided_D": {
+          "sql": "SELECT Code FROM country WHERE Language != 'English'",
+          "status": "invalid_sql",
+          "reason": "no such column: Language",
+          "attempted": true,
+          "trigger": "no such column: Language",
+          "correct": false
+        }
+      }
+    },
+    {
+      "split": "baseline_errors",
+      "index": 940,
+      "database": "dog_kennels",
+      "question": "Which owner has paid the largest amount of money in total for their dogs? Show the owner id and zip code.",
+      "initial_sql": "SELECT T1.owner_id, T1.zip_code FROM Owners AS T1 INNER JOIN Dogs AS T2 ON T1.owner_id = T2.owner_id GROUP BY T1.owner_id, T1.zip_code ORDER BY SUM(T2.weight * T2.cost_of_treatment) DESC LIMIT 1",
+      "initial_status": "execution_error",
+      "initial_correct": false,
+      "repairs": {
+        "legacy_C": {
+          "sql": "SELECT T1.owner_id, T1.zip_code FROM Owners AS T1 INNER JOIN Dogs AS T2 ON T1.owner_id = T2.owner_id GROUP BY T1.owner_id, T1.zip_code ORDER BY SUM(T2.weight * T2.cost_of_treatment) DESC LIMIT 1",
+          "status": "execution_error",
+          "reason": "no such column: T2.cost_of_treatment",
+          "attempted": true,
+          "trigger": "no such column: T2.cost_of_treatment",
+          "correct": false
+        },
+        "guided_C": {
+          "sql": "REFUSE",
+          "status": "rejected",
+          "reason": "The model declined the request.",
+          "attempted": true,
+          "trigger": "no such column: T2.cost_of_treatment",
+          "correct": false
+        },
+        "guided_D": {
+          "sql": "REFUSE",
+          "status": "rejected",
+          "reason": "The model declined the request.",
+          "attempted": true,
+          "trigger": "no such column: T2.cost_of_treatment",
+          "correct": false
+        }
+      }
+    },
+    {
+      "split": "heldout",
+      "index": 40,
+      "database": "concert_singer",
+      "question": "What is the name and country of origin of every singer who has a song with the word 'Hey' in its title?",
+      "initial_sql": "SELECT T1.Name, T1.Country FROM singer AS T1 INNER JOIN singer_in_concert AS T2 ON T1.Singer_ID = T2.Singer_ID INNER JOIN song AS T3 ON T2.Song_ID = T3.Song_ID WHERE T3.Song_Name LIKE '%Hey%'",
+      "initial_status": "execution_error",
+      "initial_correct": false,
+      "repairs": {
+        "legacy_C": {
+          "sql": "SELECT T1.Name, T1.Country FROM singer AS T1 INNER JOIN singer_in_concert AS T2 ON T1.Singer_ID = T2.Singer_ID INNER JOIN song AS T3 ON T2.Song_ID = T3.Song_ID WHERE T3.Song_Name LIKE '%Hey%'",
+          "status": "execution_error",
+          "reason": "no such table: song",
+          "attempted": true,
+          "trigger": "no such table: song",
+          "correct": false
+        },
+        "guided_C": {
+          "sql": "REFUSE",
+          "status": "rejected",
+          "reason": "The model declined the request.",
+          "attempted": true,
+          "trigger": "no such table: song",
+          "correct": false
+        },
+        "guided_D": {
+          "sql": "REFUSE",
+          "status": "rejected",
+          "reason": "The model declined the request.",
+          "attempted": true,
+          "trigger": "no such table: song",
+          "correct": false
+        }
+      }
+    },
+    {
+      "split": "heldout",
+      "index": 307,
+      "database": "cre_Doc_Template_Mgt",
+      "question": "How many documents are using the template with type code 'PPT'?",
+      "initial_sql": "SELECT COUNT(DISTINCT T1.Document_ID) FROM Documents AS T1 INNER JOIN Templates AS T2 ON T1.Template_ID = T2.Template_ID WHERE T2.Template_Type_Code = 'PPT'",
+      "initial_status": "ok",
+      "initial_correct": true,
+      "repairs": {}
+    },
+    {
+      "split": "heldout",
+      "index": 745,
+      "database": "world_1",
+      "question": "What is the number of nations that use English and Dutch?",
+      "initial_sql": "SELECT COUNT(*) FROM countrylanguage WHERE Language IN ('English', 'Dutch')",
+      "initial_status": "ok",
+      "initial_correct": false,
+      "repairs": {}
+    },
+    {
+      "split": "heldout",
+      "index": 815,
+      "database": "world_1",
+      "question": "Give the language that is spoken in the most countries.",
+      "initial_sql": "SELECT T2.Language FROM countrylanguage AS T1 INNER JOIN country AS T2 ON T1.CountryCode = T2.Code GROUP BY T2.Language ORDER BY COUNT(*) DESC LIMIT 1",
+      "initial_status": "execution_error",
+      "initial_correct": false,
+      "repairs": {
+        "legacy_C": {
+          "sql": "SELECT T2.Language FROM countrylanguage AS T1 INNER JOIN country AS T2 ON T1.CountryCode = T2.Code GROUP BY T2.Language ORDER BY COUNT(*) DESC LIMIT 1",
+          "status": "execution_error",
+          "reason": "no such column: T2.Language",
+          "attempted": true,
+          "trigger": "no such column: T2.Language",
+          "correct": false
+        },
+        "guided_C": {
+          "sql": "REFUSE",
+          "status": "rejected",
+          "reason": "The model declined the request.",
+          "attempted": true,
+          "trigger": "no such column: T2.Language",
+          "correct": false
+        },
+        "guided_D": {
+          "sql": "REFUSE",
+          "status": "rejected",
+          "reason": "The model declined the request.",
+          "attempted": true,
+          "trigger": "no such column: T2.Language",
+          "correct": false
+        }
+      }
+    },
+    {
+      "split": "heldout",
+      "index": 153,
+      "database": "car_1",
+      "question": "In which years cars were produced weighing no less than 3000 and no more than 4000 ?",
+      "initial_sql": "SELECT DISTINCT T1.Year FROM cars_data AS T1 INNER JOIN car_names AS T2 ON T1.MakeId = T2.MakeId WHERE T2.Weight BETWEEN 3000 AND 4000",
+      "initial_status": "execution_error",
+      "initial_correct": false,
+      "repairs": {
+        "legacy_C": {
+          "sql": "SELECT DISTINCT T1.Year FROM cars_data AS T1 INNER JOIN car_names AS T2 ON T1.MakeId = T2.MakeId WHERE T2.Weight BETWEEN 3000 AND 4000",
+          "status": "execution_error",
+          "reason": "no such column: T2.Weight",
+          "attempted": true,
+          "trigger": "no such column: T2.Weight",
+          "correct": false
+        },
+        "guided_C": {
+          "sql": "REFUSE",
+          "status": "rejected",
+          "reason": "The model declined the request.",
+          "attempted": true,
+          "trigger": "no such column: T2.Weight",
+          "correct": false
+        },
+        "guided_D": {
+          "sql": "REFUSE",
+          "status": "rejected",
+          "reason": "The model declined the request.",
+          "attempted": true,
+          "trigger": "no such column: T2.Weight",
+          "correct": false
+        }
+      }
+    },
+    {
+      "split": "heldout",
+      "index": 1022,
+      "database": "singer",
+      "question": "Show the names of singers that have more than one song.",
+      "initial_sql": "SELECT T1.Name FROM singer AS T1 JOIN song AS T2 ON T1.Singer_ID = T2.Singer_ID GROUP BY T1.Singer_ID HAVING COUNT(T2.Song_ID) > 1",
+      "initial_status": "ok",
+      "initial_correct": true,
+      "repairs": {}
+    },
+    {
+      "split": "heldout",
+      "index": 496,
+      "database": "battle_death",
+      "question": "What are the death and injury situations caused by the ship with tonnage 't'?",
+      "initial_sql": "SELECT death.killed, death.injured FROM death JOIN ship ON death.caused_by_ship_id = ship.id WHERE ship.tonnage = 't'",
+      "initial_status": "ok",
+      "initial_correct": true,
+      "repairs": {}
+    },
+    {
+      "split": "heldout",
+      "index": 395,
+      "database": "course_teach",
+      "question": "List the most common hometown of teachers.",
+      "initial_sql": "SELECT T1.Hometown FROM teacher AS T1 JOIN course_arrange AS T2 ON T1.Teacher_ID = T2.Teacher_ID GROUP BY T1.Hometown ORDER BY COUNT(*) DESC LIMIT 1",
+      "initial_status": "ok",
+      "initial_correct": false,
+      "repairs": {}
+    },
+    {
+      "split": "heldout",
+      "index": 718,
+      "database": "world_1",
+      "question": "What is the average expected life expectancy for countries in the region of Central Africa?",
+      "initial_sql": "SELECT AVG(LifeExpectancy) FROM country WHERE Region = 'Central Africa'",
+      "initial_status": "ok",
+      "initial_correct": true,
+      "repairs": {}
+    },
+    {
+      "split": "heldout",
+      "index": 748,
+      "database": "world_1",
+      "question": "What are the names of nations where both English and French are official languages?",
+      "initial_sql": "SELECT T1.Name FROM country AS T1 INNER JOIN countrylanguage AS T2 ON T1.Code = T2.CountryCode WHERE T2.Language = 'English' AND T2.IsOfficial = 'Yes' AND T2.Language = 'French' AND T2.IsOfficial = 'Yes'",
+      "initial_status": "ok",
+      "initial_correct": false,
+      "repairs": {}
+    },
+    {
+      "split": "heldout",
+      "index": 846,
+      "database": "orchestra",
+      "question": "Please show the name of the conductor that has conducted orchestras founded after 2008.",
+      "initial_sql": "SELECT T1.Name FROM conductor AS T1 INNER JOIN performance AS T2 ON T1.Conductor_ID = T2.Conductor_ID INNER JOIN orchestra AS T3 ON T2.Orchestra_ID = T3.Orchestra_ID WHERE T3.Year_of_Founded > 2008",
+      "initial_status": "execution_error",
+      "initial_correct": false,
+      "repairs": {
+        "legacy_C": {
+          "sql": "SELECT T1.Name FROM conductor AS T1 INNER JOIN performance AS T2 ON T1.Conductor_ID = T2.Conductor_ID INNER JOIN orchestra AS T3 ON T2.Orchestra_ID = T3.Orchestra_ID WHERE T3.Year_of_Founded > 2008",
+          "status": "execution_error",
+          "reason": "no such column: T2.Conductor_ID",
+          "attempted": true,
+          "trigger": "no such column: T2.Conductor_ID",
+          "correct": false
+        },
+        "guided_C": {
+          "sql": "REFUSE",
+          "status": "rejected",
+          "reason": "The model declined the request.",
+          "attempted": true,
+          "trigger": "no such column: T2.Conductor_ID",
+          "correct": false
+        },
+        "guided_D": {
+          "sql": "REFUSE",
+          "status": "rejected",
+          "reason": "The model declined the request.",
+          "attempted": true,
+          "trigger": "no such column: T2.Conductor_ID",
+          "correct": false
+        }
+      }
+    },
+    {
+      "split": "heldout",
+      "index": 104,
+      "database": "car_1",
+      "question": "What are the different models for the cards produced after 1980?",
+      "initial_sql": "SELECT DISTINCT T1.Model FROM model_list AS T1 INNER JOIN car_names AS T2 ON T1.Model = T2.Model WHERE T2.Year > 1980",
+      "initial_status": "execution_error",
+      "initial_correct": false,
+      "repairs": {
+        "legacy_C": {
+          "sql": "SELECT DISTINCT T1.Model FROM model_list AS T1 INNER JOIN car_names AS T2 ON T1.Model = T2.Model WHERE T2.Year > 1980",
+          "status": "execution_error",
+          "reason": "no such column: T2.Year",
+          "attempted": true,
+          "trigger": "no such column: T2.Year",
+          "correct": false
+        },
+        "guided_C": {
+          "sql": "REFUSE",
+          "status": "rejected",
+          "reason": "The model declined the request.",
+          "attempted": true,
+          "trigger": "no such column: T2.Year",
+          "correct": false
+        },
+        "guided_D": {
+          "sql": "REFUSE",
+          "status": "rejected",
+          "reason": "The model declined the request.",
+          "attempted": true,
+          "trigger": "no such column: T2.Year",
+          "correct": false
+        }
+      }
+    },
+    {
+      "split": "heldout",
+      "index": 487,
+      "database": "wta_1",
+      "question": "Find the first name, country code and birth date of the winner who has the highest rank points in all matches.",
+      "initial_sql": "SELECT T1.first_name, T1.country_code, T1.birth_date FROM players AS T1 INNER JOIN rankings AS T2 ON T1.player_id = T2.player_id ORDER BY T2.ranking_points DESC LIMIT 1",
+      "initial_status": "ok",
+      "initial_correct": true,
+      "repairs": {}
+    },
+    {
+      "split": "heldout",
+      "index": 641,
+      "database": "tvshow",
+      "question": "find id of the tv channels that from the countries where have more than two tv channels.",
+      "initial_sql": "SELECT id FROM TV_Channel WHERE Country IN (SELECT Country FROM TV_Channel GROUP BY Country HAVING COUNT(*) > 2)",
+      "initial_status": "ok",
+      "initial_correct": false,
+      "repairs": {}
+    },
+    {
+      "split": "heldout",
+      "index": 534,
+      "database": "student_transcripts_tracking",
+      "question": "What are the first, middle, and last names, along with the ids, of all students who enrolled in 2 degree programs in one semester?",
+      "initial_sql": "SELECT T1.first_name, T1.middle_name, T1.last_name, T1.student_id FROM Students AS T1 INNER JOIN Student_Enrolment AS T2 ON T1.student_id = T2.student_id INNER JOIN Degree_Programs AS T3 ON T2.degree_program_id = T3.degree_program_id WHERE T3.semester_id = 1",
+      "initial_status": "execution_error",
+      "initial_correct": false,
+      "repairs": {
+        "legacy_C": {
+          "sql": "SELECT T1.first_name, T1.middle_name, T1.last_name, T1.student_id FROM Students AS T1 INNER JOIN Student_Enrolment AS T2 ON T1.student_id = T2.student_id INNER JOIN Degree_Programs AS T3 ON T2.degree_program_id = T3.degree_program_id WHERE T3.semester_id = 1",
+          "status": "execution_error",
+          "reason": "no such column: T3.semester_id",
+          "attempted": true,
+          "trigger": "no such column: T3.semester_id",
+          "correct": false
+        },
+        "guided_C": {
+          "sql": "REFUSE",
+          "status": "rejected",
+          "reason": "The model declined the request.",
+          "attempted": true,
+          "trigger": "no such column: T3.semester_id",
+          "correct": false
+        },
+        "guided_D": {
+          "sql": "REFUSE",
+          "status": "rejected",
+          "reason": "The model declined the request.",
+          "attempted": true,
+          "trigger": "no such column: T3.semester_id",
+          "correct": false
+        }
+      }
+    },
+    {
+      "split": "heldout",
+      "index": 651,
+      "database": "poker_player",
+      "question": "List the final tables made and the best finishes of poker players.",
+      "initial_sql": "SELECT Final_Table_Made, Best_Finish FROM poker_player",
+      "initial_status": "ok",
+      "initial_correct": true,
+      "repairs": {}
+    },
+    {
+      "split": "heldout",
+      "index": 20,
+      "database": "concert_singer",
+      "question": "How many concerts are there in year 2014 or 2015?",
+      "initial_sql": "SELECT count(*) FROM concert WHERE YEAR IN ('2014', '2015')",
+      "initial_status": "ok",
+      "initial_correct": true,
+      "repairs": {}
+    },
+    {
+      "split": "heldout",
+      "index": 551,
+      "database": "student_transcripts_tracking",
+      "question": "Show the date and id of the transcript with at least 2 course results.",
+      "initial_sql": "SELECT T1.transcript_date, T1.transcript_id FROM Transcript_Contents AS T1 INNER JOIN Transcripts AS T2 ON T1.transcript_id = T2.transcript_id GROUP BY T1.transcript_id HAVING COUNT(T2.course_id) >= 2",
+      "initial_status": "execution_error",
+      "initial_correct": false,
+      "repairs": {
+        "legacy_C": {
+          "sql": "SELECT T1.transcript_date, T1.transcript_id FROM Transcript_Contents AS T1 INNER JOIN Transcripts AS T2 ON T1.transcript_id = T2.transcript_id GROUP BY T1.transcript_id HAVING COUNT(T2.course_id) >= 2",
+          "status": "execution_error",
+          "reason": "no such column: T1.transcript_date",
+          "attempted": true,
+          "trigger": "no such column: T1.transcript_date",
+          "correct": false
+        },
+        "guided_C": {
+          "sql": "REFUSE",
+          "status": "rejected",
+          "reason": "The model declined the request.",
+          "attempted": true,
+          "trigger": "no such column: T1.transcript_date",
+          "correct": false
+        },
+        "guided_D": {
+          "sql": "REFUSE",
+          "status": "rejected",
+          "reason": "The model declined the request.",
+          "attempted": true,
+          "trigger": "no such column: T1.transcript_date",
+          "correct": false
+        }
+      }
+    },
+    {
+      "split": "heldout",
+      "index": 464,
+      "database": "wta_1",
+      "question": "What is the name of the winner who has won the most matches, and how many rank points does this player have?",
+      "initial_sql": "SELECT T1.winner_name, T2.ranking_points FROM matches AS T1 INNER JOIN rankings AS T2 ON T1.winner_id = T2.player_id ORDER BY T1.match_num DESC LIMIT 1",
+      "initial_status": "ok",
+      "initial_correct": false,
+      "repairs": {}
+    },
+    {
+      "split": "heldout",
+      "index": 618,
+      "database": "tvshow",
+      "question": "What is the maximum and minimum share for the TV series?",
+      "initial_sql": "SELECT max(Share) ,  min(Share) FROM TV_series",
+      "initial_status": "ok",
+      "initial_correct": true,
+      "repairs": {}
+    },
+    {
+      "split": "heldout",
+      "index": 398,
+      "database": "course_teach",
+      "question": "What are the towns from which at least two teachers come from?",
+      "initial_sql": "SELECT DISTINCT T1.Hometown FROM teacher AS T1 JOIN course_arrange AS T2 ON T1.Teacher_ID = T2.Teacher_ID GROUP BY T1.Hometown HAVING COUNT(DISTINCT T2.Teacher_ID) >= 2",
+      "initial_status": "ok",
+      "initial_correct": true,
+      "repairs": {}
+    },
+    {
+      "split": "heldout",
+      "index": 667,
+      "database": "poker_player",
+      "question": "What is the money rank of the tallest poker player?",
+      "initial_sql": "SELECT T1.Money_Rank FROM poker_player AS T1 INNER JOIN people AS T2 ON T1.People_ID = T2.People_ID ORDER BY T2.Height DESC LIMIT 1",
+      "initial_status": "ok",
+      "initial_correct": true,
+      "repairs": {}
+    },
+    {
+      "split": "heldout",
+      "index": 910,
+      "database": "network_1",
+      "question": "Show the names of students who have a grade higher than 5 and have at least 2 friends.",
+      "initial_sql": "SELECT T1.name FROM Highschooler AS T1 JOIN Friend AS T2 ON T1.ID = T2.friend_id JOIN Highschooler AS T3 ON T2.student_id = T3.ID WHERE T3.grade > 5 GROUP BY T3.name HAVING COUNT(T3.name) >= 2",
+      "initial_status": "ok",
+      "initial_correct": false,
+      "repairs": {}
+    },
+    {
+      "split": "heldout",
+      "index": 1009,
+      "database": "singer",
+      "question": "What are the names of the singers whose birth years are either 1948 or 1949?",
+      "initial_sql": "SELECT Name FROM singer WHERE Birth_Year IN (1948, 1949)",
+      "initial_status": "ok",
+      "initial_correct": true,
+      "repairs": {}
+    }
+  ],
+  "model": "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M",
+  "baseline": "results\\spider.json"
+}

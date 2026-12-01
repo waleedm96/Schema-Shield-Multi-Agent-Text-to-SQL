@@ -1,0 +1,20 @@
+SET LOCAL search_path TO enterprise, pg_catalog;
+
+CREATE INDEX facilities_region_idx ON facilities (region_id);
+CREATE INDEX employees_facility_idx ON employees (facility_id, department_id);
+CREATE INDEX employees_manager_idx ON employees (manager_id);
+CREATE INDEX products_category_idx ON products (category_id);
+CREATE INDEX customer_locations_region_idx ON customer_locations (region_id);
+CREATE INDEX sales_orders_time_status_idx ON sales_orders (ordered_at, order_status);
+CREATE INDEX sales_order_items_product_idx ON sales_order_items (product_id, order_id);
+CREATE INDEX shipments_warehouse_date_idx ON shipments (warehouse_id, shipped_at);
+CREATE INDEX shipments_carrier_date_idx ON shipments (carrier_id, shipped_at);
+CREATE INDEX invoices_due_idx ON invoices (due_on);
+CREATE INDEX payments_invoice_idx ON payments (invoice_id);
+CREATE INDEX customer_returns_order_idx ON customer_returns (order_id);
+CREATE INDEX inventory_levels_product_idx ON inventory_levels (product_id, warehouse_id);
+CREATE INDEX inventory_movements_lookup_idx ON inventory_movements (warehouse_id, product_id, movement_at);
+CREATE INDEX purchase_orders_supplier_time_idx ON purchase_orders (supplier_id, ordered_on);
+CREATE INDEX purchase_order_items_product_idx ON purchase_order_items (product_id);
+CREATE INDEX support_tickets_opened_idx ON support_tickets (opened_at, service_level_id);
+CREATE INDEX support_tickets_order_idx ON support_tickets (order_id);

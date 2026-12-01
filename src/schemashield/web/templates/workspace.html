@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% from "base.html" import icon %}
+{% block title %}Analytics workspace{% endblock %}
+{% block location %}Workspace{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <h1>Analytics workspace</h1>
+    <p>Explore sales, fulfillment, finance, and support data.</p>
+  </div>
+  <div class="heading-actions">
+    <span class="badge {% if facts %}badge-green{% else %}badge-red{% endif %}"><span class="status-dot"></span>{% if facts %}Database connected{% else %}Database unavailable{% endif %}</span>
+    <a class="button outline mobile-ask" href="#question">Ask a question</a>
+  </div>
+</section>
+
+<section class="metrics" aria-label="Database overview">
+  <article class="metric"><span class="metric-icon blue">{{ icon('order') }}</span><div><p>Sales orders</p><strong>{{ facts.orders if facts else 'Unavailable' }}</strong></div></article>
+  <article class="metric"><span class="metric-icon teal">{{ icon('chart') }}</span><div><p>2025 delivered net sales</p><strong>{{ facts.net_sales if facts else 'Unavailable' }}</strong></div></article>
+  <article class="metric"><span class="metric-icon purple">{{ icon('box') }}</span><div><p>Warehouses</p><strong>{{ facts.warehouses if facts else 'Unavailable' }}</strong></div></article>
+</section>
+
+<div class="workspace-grid">
+  <section class="card results" id="results" aria-labelledby="result-title">
+    <header class="card-heading result-heading">
+      <div>
+        <p class="section-label" id="result-source">Saved report</p>
+        <h2 id="result-title">{{ result.title }}</h2>
+        <p id="result-description">{{ result.description }}</p>
+      </div>
+      <div class="result-actions">
+        <a class="button outline" id="catalog-link" href="{{ url_for('schema_explorer') }}" hidden>Open table</a>
+        <button class="button outline export" type="button" id="export-csv">{{ icon('export') }} Export CSV</button>
+      </div>
+    </header>
+    <div class="result-error" role="status" id="result-error" hidden></div>
+    <div class="chart-section" id="result-chart" hidden></div>
+    <div class="result-tools">
+      <div class="tabs" aria-label="Result view">
+        <button type="button" data-pane="table" class="active" aria-pressed="true">Results</button>
+        <button type="button" data-pane="sql" aria-pressed="false">SQL</button>
+      </div>
+      <span id="row-count" class="muted" aria-live="polite"></span>
+    </div>
+    <div class="table-scroll" id="pane-table"><table id="results-table"><thead></thead><tbody></tbody></table><p class="empty" id="empty-rows" hidden></p></div>
+    <div id="pane-sql" class="sql-pane" hidden><pre id="result-sql"></pre></div>
+    <footer class="result-footer" id="result-footer" hidden>
+      <span class="muted" id="page-indicator"></span>
+      <div class="pagination">
+        <button type="button" class="button outline compact" id="previous-page">Previous</button>
+        <button type="button" class="button outline compact" id="next-page">Next</button>
+      </div>
+    </footer>
+  </section>
+
+  <div class="workspace-aside">
+    <section class="card composer">
+      <header class="card-heading">
+        <span class="metric-icon blue">{{ icon('play') }}</span>
+        <div><h2>Query the database</h2><p>Ask in plain language or run read-only SQL.</p></div>
+      </header>
+      <div class="segmented composer-modes" aria-label="Query input mode">
+        <button type="button" data-input-mode="question" aria-pressed="true">Ask a question</button>
+        <button type="button" data-input-mode="sql" aria-pressed="false">Run SQL</button>
+      </div>
+      <form id="question-form">
+        <label id="input-label" for="question">Business question</label>
+        <textarea id="question" name="question" rows="4" maxlength="1600" required placeholder="How many sales orders are there?"></textarea>
+        <button class="button primary" type="submit" id="run-question">{{ icon('play') }} <span>Run query</span></button>
+        <p id="activity" class="activity" aria-live="polite"></p>
+      </form>
+      <div class="examples" id="question-examples">
+        <p>Try an example</p>
+        <div class="chips">
+        {% for label, question in examples %}
+          <button class="chip" type="button" data-example="{{ question }}">{{ label }}</button>
+        {% endfor %}
+        </div>
+      </div>
+      <div class="examples" id="sql-examples" hidden>
+        <p>Try an example</p>
+        <div class="chips">
+        {% for label, statement in sql_examples %}
+          <button class="chip" type="button" data-example="{{ statement }}">{{ label }}</button>
+        {% endfor %}
+        </div>
+      </div>
+      <div class="catalog-shortcuts">
+        <button class="button outline compact" id="list-tables" type="button">List tables</button>
+        <a href="{{ url_for('schema_explorer') }}">Browse schema</a>
+      </div>
+    </section>
+
+    <section class="card report-picker">
+      <header class="card-heading"><div><h2>Saved reports</h2><p>Run verified SQL directly.</p></div></header>
+      <div class="saved-list">
+      {% for slug, report in reports.items() %}
+        <button type="button" class="saved-report" data-report="{{ slug }}" aria-pressed="{{ 'true' if slug == result.report else 'false' }}">
+          {{ icon('log') }} <span>{{ report[0] }}</span><span class="report-action">Run</span>
+        </button>
+      {% endfor %}
+      </div>
+    </section>
+  </div>
+</div>
+<script id="initial-result" type="application/json">{{ result | tojson }}</script>
+{% endblock %}
