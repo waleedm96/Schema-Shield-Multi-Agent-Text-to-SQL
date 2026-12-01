@@ -197,7 +197,7 @@ def create_app(
             result = pipeline.answer(question, backend)
             return {
                 "status": result.status, "reason": result.reason, "sql": result.sql,
-                "rows": result.rows, "columns": result.columns,
+                "rows": result.rows, "columns": result.columns, "parsed": result.parsed,
             }
 
         return run_and_log(question, "question", work)

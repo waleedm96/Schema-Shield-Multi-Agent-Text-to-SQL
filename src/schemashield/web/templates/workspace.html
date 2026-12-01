@@ -33,6 +33,12 @@
         <button class="button outline export" type="button" id="export-csv">{{ icon('export') }} Export CSV</button>
       </div>
     </header>
+    <div class="guard-trace" id="guard-trace" hidden aria-label="Read-only policy trace">
+      <span class="guard-step" data-step="generate"><span class="guard-dot"></span>Generate</span>
+      <span class="guard-step" data-step="policy"><span class="guard-dot"></span>Policy check</span>
+      <span class="guard-step" data-step="preflight"><span class="guard-dot"></span>Preflight</span>
+      <span class="guard-step" data-step="execute"><span class="guard-dot"></span>Execute</span>
+    </div>
     <div class="result-error" role="status" id="result-error" hidden></div>
     <div class="chart-section" id="result-chart" hidden></div>
     <div class="result-tools">

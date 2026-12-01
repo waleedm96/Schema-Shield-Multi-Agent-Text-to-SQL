@@ -24,6 +24,85 @@ function formatHeading(name) {
   return name.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+function enableThemeToggle() {
+  const toggle = get("theme-toggle");
+  if (!toggle) return;
+  const mediaDark = window.matchMedia("(prefers-color-scheme: dark)");
+  const explicitTheme = () => {
+    const theme = document.documentElement.dataset.theme;
+    return theme === "light" || theme === "dark" ? theme : null;
+  };
+  const currentTheme = () => explicitTheme() || (mediaDark.matches ? "dark" : "light");
+  toggle.setAttribute("aria-pressed", String(currentTheme() === "dark"));
+  toggle.addEventListener("click", () => {
+    const next = currentTheme() === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    toggle.setAttribute("aria-pressed", String(next === "dark"));
+    try { localStorage.setItem("schemashield-theme", next); } catch (_) { /* per-viewer convenience only */ }
+  });
+}
+
+function animateMetrics() {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  document.querySelectorAll(".metric strong").forEach((el) => {
+    const raw = el.textContent.trim();
+    const target = Number(raw.replace(/,/g, ""));
+    if (!Number.isFinite(target) || target === 0) return;
+    const decimals = raw.includes(".") ? 2 : 0;
+    const start = performance.now();
+    const duration = 700;
+    function tick(now) {
+      const progress = Math.min(1, (now - start) / duration);
+      const eased = 1 - (1 - progress) ** 3;
+      el.textContent = (target * eased).toLocaleString("en", {minimumFractionDigits: decimals, maximumFractionDigits: decimals});
+      if (progress < 1) requestAnimationFrame(tick);
+      else el.textContent = raw;
+    }
+    requestAnimationFrame(tick);
+  });
+}
+
+const GUARD_STEPS_WITH_GENERATE = ["generate", "policy", "preflight", "execute"];
+const GUARD_STEPS_DIRECT = ["policy", "preflight", "execute"];
+
+function renderGuardTrace(result) {
+  const trace = get("guard-trace");
+  if (!trace) return;
+  if (!result || result.source === "catalog") {
+    trace.hidden = true;
+    return;
+  }
+  const hasGenerate = result.source === "question";
+  const order = hasGenerate ? GUARD_STEPS_WITH_GENERATE : GUARD_STEPS_DIRECT;
+  const failedAt = {
+    model_error: "generate", rejected: "policy",
+    invalid_sql: result.parsed ? "preflight" : "policy",
+    execution_error: "execute", execution_limit: "execute", database_error: "execute",
+  }[result.status] ?? null;
+  const reached = failedAt ? order.indexOf(failedAt) : order.length;
+  trace.hidden = false;
+  trace.querySelectorAll(".guard-step").forEach((el) => {
+    const step = el.dataset.step;
+    if (step === "generate" && !hasGenerate) {
+      el.hidden = true;
+      return;
+    }
+    el.hidden = false;
+    const index = order.indexOf(step);
+    el.dataset.state = index < reached ? "pass" : index === reached ? "fail" : "pending";
+  });
+}
+
+function showGuardTraceLoading() {
+  const trace = get("guard-trace");
+  if (!trace) return;
+  trace.hidden = false;
+  trace.querySelectorAll(".guard-step").forEach((el) => {
+    el.hidden = false;
+    el.dataset.state = "active";
+  });
+}
+
 function enableSchemaSearch() {
   const input = get("table-search");
   if (!input) return;
@@ -192,6 +271,28 @@ function enableWorkspace() {
     get("previous-page").disabled = state.page === 0;
     get("next-page").disabled = stop === rows.length;
     renderChart(result);
+    renderGuardTrace(result);
+  }
+
+  function showSkeleton() {
+    const columnCount = Math.max(state.result.columns?.length || 3, 1);
+    get("empty-rows").hidden = true;
+    get("result-footer").hidden = true;
+    get("result-error").hidden = true;
+    get("result-chart").hidden = true;
+    table.hidden = false;
+    showGuardTraceLoading();
+    table.tBodies[0].replaceChildren(...Array.from({length: 4}, () => {
+      const tr = node("tr", undefined, "skeleton-row");
+      for (let column = 0; column < columnCount; column++) {
+        const td = node("td");
+        const bar = node("span", undefined, "skeleton-bar");
+        bar.style.width = `${40 + Math.random() * 50}%`;
+        td.append(bar);
+        tr.append(td);
+      }
+      return tr;
+    }));
   }
 
   async function run(url, data, announcement) {
@@ -200,6 +301,7 @@ function enableWorkspace() {
     controls.forEach((control) => { control.disabled = true; });
     get("activity").textContent = announcement;
     get("results").setAttribute("aria-busy", "true");
+    showSkeleton();
     try {
       const response = await fetch(url, {
         method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data),
@@ -212,6 +314,7 @@ function enableWorkspace() {
       if (window.matchMedia("(max-width: 935px)").matches) get("results").scrollIntoView({block: "start"});
     } catch (error) {
       get("activity").textContent = error instanceof Error ? error.message : "Dashboard request failed.";
+      render();
     } finally {
       controls.forEach((control) => { control.disabled = false; });
       get("results").removeAttribute("aria-busy");
@@ -276,3 +379,5 @@ function enableWorkspace() {
 enableSchemaSearch();
 formatLogTimes();
 enableWorkspace();
+enableThemeToggle();
+animateMetrics();
