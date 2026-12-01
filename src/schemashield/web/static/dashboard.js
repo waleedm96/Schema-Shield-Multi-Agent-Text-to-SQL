@@ -134,6 +134,7 @@ function enableWorkspace() {
     state.mode = mode;
     const sqlMode = mode === "sql";
     get("input-label").textContent = sqlMode ? "Read-only SQL" : "Business question";
+    get("run-question-label").textContent = sqlMode ? "Run SQL" : "Generate SQL";
     textarea.placeholder = sqlMode ? "SELECT count(*) FROM enterprise.carriers;" : "How many sales orders are there?";
     textarea.maxLength = sqlMode ? 12000 : 1600;
     textarea.dataset.mode = mode;

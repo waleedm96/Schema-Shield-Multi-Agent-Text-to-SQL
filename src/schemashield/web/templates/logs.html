@@ -8,7 +8,7 @@
 <section class="card">
   <header class="card-heading log-heading">
     <div><h2>Query history</h2><p>Questions, SQL, catalog lookups, and reports run from this dashboard.</p></div>
-    <nav class="segmented" aria-label="Filter execution history">
+    <nav class="tabs" aria-label="Filter execution history">
       <a href="{{ url_for('logs') }}" {% if status == 'all' %}aria-current="page"{% endif %}>All</a>
       <a href="{{ url_for('logs', status='ok') }}" {% if status == 'ok' %}aria-current="page"{% endif %}>Successful</a>
       <a href="{{ url_for('logs', status='issues') }}" {% if status == 'issues' %}aria-current="page"{% endif %}>Issues</a>

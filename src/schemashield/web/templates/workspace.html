@@ -1,29 +1,27 @@
 {% extends "base.html" %}
 {% from "base.html" import icon %}
-{% block title %}Ask SchemaShield{% endblock %}
+{% block title %}Workspace{% endblock %}
 {% block location %}Workspace{% endblock %}
 {% block content %}
-<section class="hero">
-  <h1>Ask your data a question</h1>
-  <p>Plain English or read-only SQL, straight against the enterprise database.</p>
+<section class="page-heading">
+  <div><h1>Workspace</h1><p>Ask a question in plain English, or run read-only SQL directly against the enterprise database.</p></div>
+</section>
 
-  <div class="card composer">
-    <div class="segmented composer-modes" aria-label="Query input mode">
-      <button type="button" data-input-mode="question" aria-pressed="true">Generate SQL</button>
-      <button type="button" data-input-mode="sql" aria-pressed="false">Run SQL</button>
-    </div>
-    <form id="question-form">
-      <label class="sr-only" id="input-label" for="question">Business question</label>
-      <div class="composer-field">
-        <textarea id="question" name="question" rows="2" maxlength="1600" required placeholder="How many sales orders are there?"></textarea>
-        <button class="send" type="submit" id="run-question" aria-label="Generate SQL">{{ icon('play') }}</button>
-      </div>
+<div class="card composer">
+  <nav class="tabs composer-modes" aria-label="Query input mode">
+    <button type="button" data-input-mode="question" aria-pressed="true">Generate SQL</button>
+    <button type="button" data-input-mode="sql" aria-pressed="false">Run SQL</button>
+  </nav>
+  <form id="question-form">
+    <label id="input-label" for="question">Business question</label>
+    <textarea id="question" name="question" rows="3" maxlength="1600" required placeholder="How many sales orders are there?"></textarea>
+    <div class="composer-actions">
+      <button class="button primary" type="submit" id="run-question"><span id="run-question-label">Generate SQL</span></button>
       <p id="activity" class="activity" aria-live="polite"></p>
-    </form>
-  </div>
-
-  <div class="hero-row">
-    <span class="hero-row-label">Try asking</span>
+    </div>
+  </form>
+  <div class="composer-row">
+    <span class="composer-row-label">Try asking</span>
     <div class="chips" id="question-examples">
     {% for label, question in examples %}
       <button class="chip" type="button" data-example="{{ question }}">{{ label }}</button>
@@ -35,22 +33,20 @@
     {% endfor %}
     </div>
   </div>
-
-  <div class="hero-row">
-    <span class="hero-row-label">Saved reports</span>
+  <div class="composer-row">
+    <span class="composer-row-label">Saved reports</span>
     <div class="chips">
     {% for slug, report in reports.items() %}
       <button type="button" class="chip" data-report="{{ slug }}" aria-pressed="{{ 'true' if slug == result.report else 'false' }}">{{ report[0] }}</button>
     {% endfor %}
     </div>
   </div>
-
-  <p class="hero-links">
+  <p class="composer-footer">
     <button class="link-button" id="list-tables" type="button">List tables</button>
     <span aria-hidden="true">·</span>
     <a href="{{ url_for('schema_explorer') }}">Browse schema</a>
   </p>
-</section>
+</div>
 
 <section class="card results" id="results" aria-labelledby="result-title">
   <header class="card-heading result-heading">
@@ -61,7 +57,7 @@
     </div>
     <div class="result-actions">
       <a class="button outline" id="catalog-link" href="{{ url_for('schema_explorer') }}" hidden>Open table</a>
-      <button class="button primary" type="button" id="run-generated-sql" hidden>{{ icon('play') }} Run this query</button>
+      <button class="button primary" type="button" id="run-generated-sql" hidden>Run this query</button>
       <button class="button outline export" type="button" id="export-csv">{{ icon('export') }} Export CSV</button>
     </div>
   </header>
