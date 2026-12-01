@@ -117,8 +117,12 @@ def create_app(
     def workspace():
         return render_template(
             "workspace.html", active="workspace",
-            reports=REPORTS, examples=EXAMPLES, sql_examples=SQL_EXAMPLES, result=saved_report("regional_revenue"),
+            examples=EXAMPLES, sql_examples=SQL_EXAMPLES, result=None,
         )
+
+    @app.get("/reports")
+    def reports_page():
+        return render_template("reports.html", active="reports", reports=REPORTS)
 
     @app.get("/schema")
     def schema_explorer():

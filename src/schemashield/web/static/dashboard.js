@@ -180,6 +180,8 @@ function enableWorkspace() {
 
   function render() {
     const result = state.result;
+    if (!result) return;
+    get("results").hidden = false;
     const rows = resultRows();
     const columns = result.columns || [];
     const failed = result.status !== "ok";
@@ -265,7 +267,7 @@ function enableWorkspace() {
   }
 
   function showSkeleton() {
-    const columnCount = Math.max(state.result.columns?.length || 3, 1);
+    const columnCount = Math.max(state.result?.columns?.length || 3, 1);
     get("empty-rows").hidden = true;
     get("result-footer").hidden = true;
     get("result-error").hidden = true;
@@ -367,7 +369,14 @@ function enableWorkspace() {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
-  render();
+
+  const requestedReport = new URLSearchParams(location.search).get("report");
+  if (requestedReport) {
+    history.replaceState(null, "", location.pathname);
+    run(`/api/reports/${encodeURIComponent(requestedReport)}`, {}, "Running saved SQL…");
+  } else if (state.result) {
+    render();
+  }
 }
 
 enableSchemaSearch();

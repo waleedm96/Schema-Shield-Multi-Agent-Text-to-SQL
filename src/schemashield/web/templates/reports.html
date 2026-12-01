@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Saved reports{% endblock %}
+{% block location %}Reports{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div><h1>Saved reports</h1><p>Verified multi-table SQL, ready to run against the enterprise database.</p></div>
+</section>
+<div class="report-grid">
+{% for slug, report in reports.items() %}
+  <a class="card report-card" href="{{ url_for('workspace') }}?report={{ slug }}">
+    <h2>{{ report[0] }}</h2>
+    <p>{{ report[1] }}</p>
+    <span class="report-card-action">Run report →</span>
+  </a>
+{% endfor %}
+</div>
+{% endblock %}

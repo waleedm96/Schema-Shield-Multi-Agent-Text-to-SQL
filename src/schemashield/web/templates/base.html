@@ -47,6 +47,7 @@
       </a>
       <nav aria-label="Main navigation" class="navigation">
         <a href="{{ url_for('workspace') }}" {% if active == 'workspace' %}aria-current="page"{% endif %}>{{ icon('grid') }} Workspace</a>
+        <a href="{{ url_for('reports_page') }}" {% if active == 'reports' %}aria-current="page"{% endif %}>{{ icon('chart') }} Reports</a>
         <a href="{{ url_for('schema_explorer') }}" {% if active == 'schema' %}aria-current="page"{% endif %}>{{ icon('data') }} Schema explorer</a>
         <a href="{{ url_for('logs') }}" {% if active == 'logs' %}aria-current="page"{% endif %}>{{ icon('log') }} Execution logs</a>
       </nav>

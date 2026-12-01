@@ -36,23 +36,16 @@
     </div>
   </div>
 
-  <div class="hero-row">
-    <span class="hero-row-label">Saved reports</span>
-    <div class="chips">
-    {% for slug, report in reports.items() %}
-      <button type="button" class="chip" data-report="{{ slug }}" aria-pressed="{{ 'true' if slug == result.report else 'false' }}">{{ report[0] }}</button>
-    {% endfor %}
-    </div>
-  </div>
-
   <p class="hero-links">
     <button class="link-button" id="list-tables" type="button">List tables</button>
     <span aria-hidden="true">·</span>
     <a href="{{ url_for('schema_explorer') }}">Browse schema</a>
+    <span aria-hidden="true">·</span>
+    <a href="{{ url_for('reports_page') }}">Saved reports</a>
   </p>
 </section>
 
-<section class="card results" id="results" aria-labelledby="result-title">
+<section class="card results" id="results" aria-labelledby="result-title" hidden>
   <header class="card-heading result-heading">
     <div>
       <p class="section-label" id="result-source">Saved report</p>

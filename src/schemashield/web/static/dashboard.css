@@ -278,6 +278,13 @@ pre { margin: 0; background: var(--code-bg); border: 1px solid var(--code-border
 .hero-row-label { color: var(--muted); font-size: .82rem; font-weight: 650; white-space: nowrap; }
 .hero-links { color: var(--muted); font-size: .86rem; margin-top: 16px; }
 .hero-links span { margin: 0 7px; }
+
+.report-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.report-card { padding: 18px; display: grid; gap: 7px; align-content: start; color: var(--ink); }
+.report-card:hover { border-color: var(--accent-soft-border); background: var(--accent-soft); text-decoration: none; }
+.report-card h2 { font-size: 1.01rem; font-weight: 660; letter-spacing: -.01em; }
+.report-card p { color: var(--muted); font-size: .86rem; line-height: 1.45; }
+.report-card-action { color: var(--accent-dark); font-size: .83rem; font-weight: 650; margin-top: 3px; }
 .link-button { background: none; border: 0; padding: 0; color: var(--accent-dark); font: inherit; font-weight: 600; cursor: pointer; }
 .link-button:hover { text-decoration: underline; }
 
