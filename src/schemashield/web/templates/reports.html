@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "base.html" import icon %}
 {% block title %}Saved reports{% endblock %}
 {% block location %}Reports{% endblock %}
 {% block content %}
@@ -7,11 +8,53 @@
 </section>
 <div class="report-grid">
 {% for slug, report in reports.items() %}
-  <a class="card report-card" href="{{ url_for('workspace') }}?report={{ slug }}">
+  <button type="button" class="card report-card" data-report="{{ slug }}">
     <h2>{{ report[0] }}</h2>
     <p>{{ report[1] }}</p>
     <span class="report-card-action">Run report →</span>
-  </a>
+  </button>
 {% endfor %}
 </div>
+<p id="activity" class="activity" aria-live="polite"></p>
+
+<section class="card results" id="results" aria-labelledby="result-title" hidden>
+  <header class="card-heading result-heading">
+    <div>
+      <p class="section-label" id="result-source">Saved report</p>
+      <h2 id="result-title"></h2>
+      <p id="result-description"></p>
+    </div>
+    <div class="result-actions">
+      <a class="button outline" id="catalog-link" href="{{ url_for('schema_explorer') }}" hidden>Open table</a>
+      <button class="button primary" type="button" id="run-generated-sql" hidden>Run this query</button>
+      <button class="button outline export" type="button" id="export-csv">{{ icon('export') }} Export CSV</button>
+    </div>
+  </header>
+  <div class="guard-trace" id="guard-trace" hidden aria-label="Read-only policy trace">
+    <span class="guard-step" data-step="generate"><span class="guard-dot"></span>Generate</span>
+    <span class="guard-step" data-step="policy"><span class="guard-dot"></span>Policy check</span>
+    <span class="guard-step" data-step="preflight"><span class="guard-dot"></span>Preflight</span>
+    <span class="guard-step" data-step="execute"><span class="guard-dot"></span>Execute</span>
+  </div>
+  <div class="result-error" role="status" id="result-error" hidden></div>
+  <p class="muted draft-note" id="draft-note" hidden>This SQL has not been run yet. Review it, then run it against the database.</p>
+  <div class="chart-section" id="result-chart" hidden></div>
+  <div class="result-tools" id="result-tools">
+    <div class="tabs" aria-label="Result view">
+      <button type="button" data-pane="table" class="active" aria-pressed="true">Results</button>
+      <button type="button" data-pane="sql" aria-pressed="false">SQL</button>
+    </div>
+    <span id="row-count" class="muted" aria-live="polite"></span>
+  </div>
+  <div class="table-scroll" id="pane-table"><table id="results-table"><thead></thead><tbody></tbody></table><p class="empty" id="empty-rows" hidden></p></div>
+  <div id="pane-sql" class="sql-pane" hidden><pre id="result-sql"></pre></div>
+  <footer class="result-footer" id="result-footer" hidden>
+    <span class="muted" id="page-indicator"></span>
+    <div class="pagination">
+      <button type="button" class="button outline compact" id="previous-page">Previous</button>
+      <button type="button" class="button outline compact" id="next-page">Next</button>
+    </div>
+  </footer>
+</section>
+<script id="initial-result" type="application/json">null</script>
 {% endblock %}

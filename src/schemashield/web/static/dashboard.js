@@ -114,34 +114,15 @@ function formatLogTimes() {
   });
 }
 
-function enableWorkspace() {
+function createResultsPanel() {
   const initialData = get("initial-result");
-  if (!initialData) return;
+  if (!initialData) return null;
 
-  const state = {result: JSON.parse(initialData.textContent), pane: "table", mode: "question", sort: null, page: 0, busy: false};
-  const drafts = {question: "", sql: ""};
-  const inputModes = [...document.querySelectorAll("[data-input-mode]")];
+  const state = {result: JSON.parse(initialData.textContent), pane: "table", sort: null, page: 0, busy: false};
   const pageSize = 8;
-  const form = get("question-form");
-  const textarea = get("question");
   const table = get("results-table");
   const reportButtons = [...document.querySelectorAll("[data-report]")];
-  const controls = [get("run-question"), get("list-tables"), get("run-generated-sql"), ...reportButtons, ...inputModes];
-
-  function changeInputMode(mode) {
-    if (mode === state.mode) return;
-    drafts[state.mode] = textarea.value;
-    state.mode = mode;
-    const sqlMode = mode === "sql";
-    get("input-label").textContent = sqlMode ? "Read-only SQL" : "Business question";
-    textarea.placeholder = sqlMode ? "SELECT count(*) FROM enterprise.carriers;" : "How many sales orders are there?";
-    textarea.maxLength = sqlMode ? 12000 : 1600;
-    textarea.dataset.mode = mode;
-    textarea.value = drafts[mode];
-    inputModes.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.inputMode === mode)));
-    get("question-examples").hidden = sqlMode;
-    get("sql-examples").hidden = !sqlMode;
-  }
+  const controls = [get("run-generated-sql"), get("export-csv"), ...reportButtons];
 
   function renderChart(result) {
     const chart = get("result-chart");
@@ -315,35 +296,6 @@ function enableWorkspace() {
     }
   }
 
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const input = textarea.value.trim();
-    if (state.mode === "sql") {
-      if (input) run("/api/sql", {sql: input}, "Checking and running SQL…");
-      else get("activity").textContent = "Enter a read-only SQL statement.";
-    } else if (input) {
-      run("/api/ask", {question: input}, "Generating SQL…");
-    } else {
-      get("activity").textContent = "Enter a business question.";
-    }
-  });
-  inputModes.forEach((button) => button.addEventListener("click", () => changeInputMode(button.dataset.inputMode)));
-  get("list-tables").addEventListener("click", () => {
-    run("/api/ask", {question: "List all tables"}, "Loading the data dictionary…");
-  });
-  get("run-generated-sql").addEventListener("click", () => {
-    run("/api/sql", {sql: state.result.sql}, "Running the generated SQL…");
-  });
-  textarea.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-      event.preventDefault();
-      form.requestSubmit();
-    }
-  });
-  document.querySelectorAll("[data-example]").forEach((button) => button.addEventListener("click", () => {
-    textarea.value = button.dataset.example;
-    textarea.focus();
-  }));
   reportButtons.forEach((button) => button.addEventListener("click", () => {
     run(`/api/reports/${encodeURIComponent(button.dataset.report)}`, {}, "Running saved SQL…");
   }));
@@ -370,16 +322,68 @@ function enableWorkspace() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
 
-  const requestedReport = new URLSearchParams(location.search).get("report");
-  if (requestedReport) {
-    history.replaceState(null, "", location.pathname);
-    run(`/api/reports/${encodeURIComponent(requestedReport)}`, {}, "Running saved SQL…");
-  } else if (state.result) {
-    render();
+  if (state.result) render();
+  return {run, controls, state};
+}
+
+function wireComposer(panel) {
+  const form = get("question-form");
+  if (!form) return;
+  const textarea = get("question");
+  const drafts = {question: "", sql: ""};
+  let mode = "question";
+  const inputModes = [...document.querySelectorAll("[data-input-mode]")];
+  panel.controls.push(get("run-question"), get("list-tables"), ...inputModes);
+
+  function changeInputMode(nextMode) {
+    if (nextMode === mode) return;
+    drafts[mode] = textarea.value;
+    mode = nextMode;
+    const sqlMode = mode === "sql";
+    get("input-label").textContent = sqlMode ? "Read-only SQL" : "Business question";
+    get("run-question-label").textContent = sqlMode ? "Run SQL" : "Generate SQL";
+    textarea.placeholder = sqlMode ? "SELECT count(*) FROM enterprise.carriers;" : "How many sales orders are there?";
+    textarea.maxLength = sqlMode ? 12000 : 1600;
+    textarea.dataset.mode = mode;
+    textarea.value = drafts[mode];
+    inputModes.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.inputMode === mode)));
+    get("question-examples").hidden = sqlMode;
+    get("sql-examples").hidden = !sqlMode;
   }
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const input = textarea.value.trim();
+    if (mode === "sql") {
+      if (input) panel.run("/api/sql", {sql: input}, "Checking and running SQL…");
+      else get("activity").textContent = "Enter a read-only SQL statement.";
+    } else if (input) {
+      panel.run("/api/ask", {question: input}, "Generating SQL…");
+    } else {
+      get("activity").textContent = "Enter a business question.";
+    }
+  });
+  inputModes.forEach((button) => button.addEventListener("click", () => changeInputMode(button.dataset.inputMode)));
+  get("list-tables").addEventListener("click", () => {
+    panel.run("/api/ask", {question: "List all tables"}, "Loading the data dictionary…");
+  });
+  get("run-generated-sql").addEventListener("click", () => {
+    panel.run("/api/sql", {sql: panel.state.result.sql}, "Running the generated SQL…");
+  });
+  textarea.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      form.requestSubmit();
+    }
+  });
+  document.querySelectorAll("[data-example]").forEach((button) => button.addEventListener("click", () => {
+    textarea.value = button.dataset.example;
+    textarea.focus();
+  }));
 }
 
 enableSchemaSearch();
 formatLogTimes();
-enableWorkspace();
+const resultsPanel = createResultsPanel();
+if (resultsPanel) wireComposer(resultsPanel);
 enableThemeToggle();
