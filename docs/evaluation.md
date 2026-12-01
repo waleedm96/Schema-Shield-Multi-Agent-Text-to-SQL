@@ -30,3 +30,9 @@ python -m schemashield repair --baseline results/spider.json --heldout-size 24 -
 The replay takes baseline execution errors and additional sampled questions. Each strategy receives the same initial SQL for a case. Add `--replay-heldout results/repair_first_pass.json` to reuse the initial SQL from the recorded follow-up.
 
 See the [Word report](reports/SchemaShield_Benchmark_Results.docx) and [recorded data](../results/README.md) for results, model settings, and limitations.
+
+## Retrieval tuning attempt (2026-12)
+
+Reproduced the recorded run on this machine first: 23/26/25/25 out of 40 for A/B/C/D, an exact match. Then tried raising `SchemaRetriever`'s default `top_k` from 3 to 4, to see whether retrieving one more table per question helped on multi-join Spider questions.
+
+Result: no measurable change. B, C, and D scored identically (26/25/25) with `top_k=4` as with `top_k=3`. Configuration A, which does not use retrieval at all, moved from 23 to 22 between the two runs with no code change behind it — llama.cpp's multi-threaded CPU inference is not bit-identical run to run even at temperature 0, so this harness has roughly a one-question (2.5%) noise floor on a 40-question sample. Against that floor, `top_k=4` showed no evidenced benefit, so the change was reverted and `top_k` stays at 3.
