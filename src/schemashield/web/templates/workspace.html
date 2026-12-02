@@ -84,5 +84,10 @@
     </div>
   </footer>
 </section>
+
+<section class="card history" id="history-panel" hidden>
+  <header class="card-heading"><div><h2>Session history</h2><p>Earlier questions and queries from this session.</p></div></header>
+  <div class="history-list" id="history-list"></div>
+</section>
 <script id="initial-result" type="application/json">{{ result | tojson }}</script>
 {% endblock %}

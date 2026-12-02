@@ -59,9 +59,13 @@ function renderGuardTrace(result) {
     invalid_sql: result.parsed ? "preflight" : "policy",
     execution_error: "execute", execution_limit: "execute", database_error: "execute",
   }[result.status] ?? null;
-  // A generated-SQL draft (source "question", status "ok") stops before Execute by
-  // design -- it is validated but not yet run. That is a deferral, not a failure.
-  const deferredAt = !failedAt && hasGenerate && result.status === "ok" ? "execute" : null;
+  // A generated read-only draft (source "question", status "ok") stops before Execute
+  // by design -- it is validated but not yet run. A generated write statement (DML/DDL)
+  // skips policy/preflight entirely during preview, so it stops at Policy check instead,
+  // left pending rather than falsely marked passed; Run will apply the real policy.
+  const deferredAt = !failedAt && hasGenerate && result.status === "ok"
+    ? (result.is_read_only === false ? "policy" : "execute")
+    : null;
   const stopAt = failedAt ?? deferredAt;
   const reached = stopAt ? order.indexOf(stopAt) : order.length;
   trace.hidden = false;
@@ -123,6 +127,34 @@ function createResultsPanel() {
   const table = get("results-table");
   const reportButtons = [...document.querySelectorAll("[data-report]")];
   const controls = [get("run-generated-sql"), get("export-csv"), ...reportButtons];
+  const history = [];
+  const historyPanel = get("history-panel");
+  const historyList = get("history-list");
+  const timeFormat = new Intl.DateTimeFormat("en", {hour: "numeric", minute: "2-digit"});
+
+  function renderHistory() {
+    if (!historyList) return;
+    historyPanel.hidden = history.length === 0;
+    historyList.replaceChildren(...history.map((entry) => {
+      const item = node("button", undefined, "history-item");
+      item.type = "button";
+      item.setAttribute("aria-current", String(entry === state.result));
+      item.append(
+        node("span", entry.title, "history-item-title"),
+        node("span", entry.status === "ok" ? "Completed" : "Issue", `badge ${entry.status === "ok" ? "badge-green" : "badge-red"}`),
+        node("span", timeFormat.format(entry.ranAt), "history-item-meta"),
+      );
+      item.addEventListener("click", () => {
+        if (state.busy || entry === state.result) return;
+        state.result = entry;
+        state.pane = "table";
+        state.sort = null;
+        state.page = 0;
+        render();
+      });
+      return item;
+    }));
+  }
 
   function renderChart(result) {
     const chart = get("result-chart");
@@ -178,6 +210,9 @@ function createResultsPanel() {
     get("row-count").textContent = failed || isDraft ? "" : `${integer.format(rows.length)} ${rows.length === 1 ? "row" : "rows"}`;
     get("result-error").textContent = result.reason || "The query could not complete.";
     get("result-error").hidden = !failed;
+    get("draft-note").textContent = result.is_read_only === false
+      ? "This is a write statement. It has not been checked or run -- the read-only policy will block it if you press Run."
+      : "This SQL has not been run yet. Review it, then run it against the database.";
     get("draft-note").hidden = !isDraft;
     get("run-generated-sql").hidden = !isDraft;
     get("result-sql").textContent = result.sql || (result.source === "catalog"
@@ -245,6 +280,7 @@ function createResultsPanel() {
     get("next-page").disabled = stop === rows.length;
     renderChart(result);
     renderGuardTrace(result);
+    renderHistory();
   }
 
   function showSkeleton() {
@@ -281,6 +317,9 @@ function createResultsPanel() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "The request failed.");
+      result.ranAt = new Date();
+      history.unshift(result);
+      history.length = Math.min(history.length, 25);
       Object.assign(state, {result, pane: "table", sort: null, page: 0});
       render();
       get("activity").textContent = result.status !== "ok" ? "The query needs attention. See the result panel."

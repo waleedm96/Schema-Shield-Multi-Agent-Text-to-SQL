@@ -47,6 +47,7 @@ class Result:
     repair_attempts: int = 0
     first_repair_error: str = ""
     parsed: bool = False
+    is_read_only: bool = True
     elapsed_ms: float = 0.0
 
     @property

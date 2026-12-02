@@ -182,6 +182,7 @@ def create_app(
             return {
                 "status": result.status, "reason": result.reason, "sql": result.sql,
                 "rows": result.rows, "columns": result.columns, "parsed": result.parsed,
+                "is_read_only": result.is_read_only,
             }
 
         return run_and_log(question, "question", work)

@@ -99,12 +99,25 @@ class SchemaShieldSmokeTest(unittest.TestCase):
 
     def test_dry_run_validates_without_executing(self):
         result = SchemaShield(lambda *_: QUERY).answer(QUESTION, self.path, "D", dry_run=True)
-        self.assertEqual((result.status, result.sql, result.rows), ("ok", QUERY, []))
+        self.assertEqual((result.status, result.sql, result.rows, result.is_read_only), ("ok", QUERY, [], True))
 
     def test_dry_run_still_reports_preflight_failures(self):
         pipeline = SchemaShield(lambda *_: "SELECT full_name FROM employees", repair_mode="legacy")
         result = pipeline.answer("List names", self.path, "D", dry_run=True)
         self.assertEqual((result.status, result.repair_attempts), ("invalid_sql", 0))
+
+    def test_dry_run_previews_write_statements_without_touching_the_database(self):
+        schema = load_schema(self.path)
+        count_sql = "SELECT count(*) FROM employees"
+        before = execute_read_query(self.path, count_sql, schema)
+
+        sql = "DELETE FROM employees WHERE name LIKE 'A%'"
+        result = SchemaShield(lambda *_: sql).answer("Delete employees named A", self.path, "D", dry_run=True)
+        self.assertEqual((result.status, result.sql, result.rows, result.is_read_only, result.parsed), ("ok", sql, [], False, True))
+        self.assertEqual(execute_read_query(self.path, count_sql, schema), before)
+
+        rejected = SchemaShield(lambda *_: sql).answer("Delete employees named A", self.path, "D")
+        self.assertEqual(rejected.status, "rejected")
 
     def test_output_limit(self):
         with self.assertRaises(ExecutionLimit):
