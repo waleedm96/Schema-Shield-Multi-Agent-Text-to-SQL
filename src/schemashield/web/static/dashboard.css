@@ -332,12 +332,15 @@ textarea[data-mode="sql"] { font-family: "IBM Plex Mono", Consolas, monospace; }
 .log-reason { color: var(--log-reason-fg); font-size: .88rem; margin: 6px 0; }
 
 .history-list { display: grid; gap: 0; }
-.history-entry { padding: 16px 20px 14px; border-top: 1px solid var(--border); display: grid; gap: 10px; }
+.history-entry { border-top: 1px solid var(--border); }
 .history-entry:first-child { border-top: 0; }
-.history-entry .sql-pane, .history-entry .table-scroll { padding: 0; }
-.history-entry .result-error { margin: 0; }
-.history-entry-header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.history-entry summary { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 20px; cursor: pointer; color: var(--ink); }
+.history-entry summary:hover { background: var(--row-hover); }
+.history-entry[open] summary { border-bottom: 1px solid var(--border); }
 .history-entry-title { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.history-entry-body { display: grid; gap: 10px; padding: 14px 20px; }
+.history-entry-body .sql-pane, .history-entry-body .table-scroll { padding: 0; }
+.history-entry-body .result-error { margin: 0; }
 .history-entry-actions { display: flex; justify-content: flex-end; }
 .history-entry-more { font-size: .82rem; }
 .history-item-meta { color: var(--muted); font-size: .8rem; white-space: nowrap; font-variant-numeric: tabular-nums; margin-left: auto; }

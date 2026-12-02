@@ -139,26 +139,28 @@ function createResultsPanel() {
     const isDraft = entry.source === "question" && !failed;
     const rows = entry.rows || [];
     const columns = entry.columns || [];
-    const article = node("article", undefined, "history-entry");
+    const details = node("details", undefined, "history-entry");
 
-    const header = node("div", undefined, "history-entry-header");
-    header.append(
+    const summary = node("summary");
+    summary.append(
       node("span", entry.title, "history-entry-title"),
       node("span", failed ? "Issue" : "Completed", `badge ${failed ? "badge-red" : "badge-green"}`),
       node("span", timeFormat.format(entry.ranAt), "history-item-meta"),
     );
-    article.append(header);
+    details.append(summary);
+
+    const body = node("div", undefined, "history-entry-body");
 
     if (failed) {
-      article.append(node("p", entry.reason || "The query could not complete.", "result-error"));
+      body.append(node("p", entry.reason || "The query could not complete.", "result-error"));
     } else if (entry.sql) {
       const pane = node("div", undefined, "sql-pane");
       pane.append(node("pre", entry.sql));
-      article.append(pane);
+      body.append(pane);
     }
 
     if (isDraft) {
-      article.append(node("p", entry.is_read_only === false
+      body.append(node("p", entry.is_read_only === false
         ? "Write statement -- not run, and the read-only policy will block it." : "Not run yet.", "muted history-entry-more"));
     } else if (!failed && rows.length) {
       const scroll = node("div", undefined, "table-scroll");
@@ -175,18 +177,19 @@ function createResultsPanel() {
       });
       resultsTable.append(thead, tbody);
       scroll.append(resultsTable);
-      article.append(scroll);
+      body.append(scroll);
       if (rows.length > historyRowCap) {
-        article.append(node("p", `+${integer.format(rows.length - historyRowCap)} more row${rows.length - historyRowCap === 1 ? "" : "s"}`, "muted history-entry-more"));
+        body.append(node("p", `+${integer.format(rows.length - historyRowCap)} more row${rows.length - historyRowCap === 1 ? "" : "s"}`, "muted history-entry-more"));
       }
     } else if (!failed && entry.source !== "catalog") {
-      article.append(node("p", "The query returned no matching rows.", "muted history-entry-more"));
+      body.append(node("p", "The query returned no matching rows.", "muted history-entry-more"));
     }
 
     const actions = node("div", undefined, "history-entry-actions");
     const openButton = node("button", "Open in results panel", "link-button");
     openButton.type = "button";
-    openButton.addEventListener("click", () => {
+    openButton.addEventListener("click", (event) => {
+      event.preventDefault();
       if (state.busy) return;
       state.result = entry;
       state.pane = "table";
@@ -196,8 +199,9 @@ function createResultsPanel() {
       get("results").scrollIntoView({block: "start", behavior: "smooth"});
     });
     actions.append(openButton);
-    article.append(actions);
-    return article;
+    body.append(actions);
+    details.append(body);
+    return details;
   }
 
   function renderHistory() {
