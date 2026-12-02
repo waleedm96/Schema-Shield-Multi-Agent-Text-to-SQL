@@ -132,28 +132,79 @@ function createResultsPanel() {
   const historyList = get("history-list");
   const timeFormat = new Intl.DateTimeFormat("en", {hour: "numeric", minute: "2-digit"});
 
+  const historyRowCap = 8;
+
+  function buildHistoryEntry(entry) {
+    const failed = entry.status !== "ok";
+    const isDraft = entry.source === "question" && !failed;
+    const rows = entry.rows || [];
+    const columns = entry.columns || [];
+    const article = node("article", undefined, "history-entry");
+
+    const header = node("div", undefined, "history-entry-header");
+    header.append(
+      node("span", entry.title, "history-entry-title"),
+      node("span", failed ? "Issue" : "Completed", `badge ${failed ? "badge-red" : "badge-green"}`),
+      node("span", timeFormat.format(entry.ranAt), "history-item-meta"),
+    );
+    article.append(header);
+
+    if (failed) {
+      article.append(node("p", entry.reason || "The query could not complete.", "result-error"));
+    } else if (entry.sql) {
+      const pane = node("div", undefined, "sql-pane");
+      pane.append(node("pre", entry.sql));
+      article.append(pane);
+    }
+
+    if (isDraft) {
+      article.append(node("p", entry.is_read_only === false
+        ? "Write statement -- not run, and the read-only policy will block it." : "Not run yet.", "muted history-entry-more"));
+    } else if (!failed && rows.length) {
+      const scroll = node("div", undefined, "table-scroll");
+      const resultsTable = node("table");
+      const headRow = node("tr");
+      columns.forEach((column) => headRow.append(node("th", formatHeading(column))));
+      const thead = node("thead");
+      thead.append(headRow);
+      const tbody = node("tbody");
+      rows.slice(0, historyRowCap).forEach((row) => {
+        const tr = node("tr");
+        row.forEach((value) => tr.append(node("td", formatValue(value))));
+        tbody.append(tr);
+      });
+      resultsTable.append(thead, tbody);
+      scroll.append(resultsTable);
+      article.append(scroll);
+      if (rows.length > historyRowCap) {
+        article.append(node("p", `+${integer.format(rows.length - historyRowCap)} more row${rows.length - historyRowCap === 1 ? "" : "s"}`, "muted history-entry-more"));
+      }
+    } else if (!failed && entry.source !== "catalog") {
+      article.append(node("p", "The query returned no matching rows.", "muted history-entry-more"));
+    }
+
+    const actions = node("div", undefined, "history-entry-actions");
+    const openButton = node("button", "Open in results panel", "link-button");
+    openButton.type = "button";
+    openButton.addEventListener("click", () => {
+      if (state.busy) return;
+      state.result = entry;
+      state.pane = "table";
+      state.sort = null;
+      state.page = 0;
+      render();
+      get("results").scrollIntoView({block: "start", behavior: "smooth"});
+    });
+    actions.append(openButton);
+    article.append(actions);
+    return article;
+  }
+
   function renderHistory() {
     if (!historyList) return;
-    historyPanel.hidden = history.length === 0;
-    historyList.replaceChildren(...history.map((entry) => {
-      const item = node("button", undefined, "history-item");
-      item.type = "button";
-      item.setAttribute("aria-current", String(entry === state.result));
-      item.append(
-        node("span", entry.title, "history-item-title"),
-        node("span", entry.status === "ok" ? "Completed" : "Issue", `badge ${entry.status === "ok" ? "badge-green" : "badge-red"}`),
-        node("span", timeFormat.format(entry.ranAt), "history-item-meta"),
-      );
-      item.addEventListener("click", () => {
-        if (state.busy || entry === state.result) return;
-        state.result = entry;
-        state.pane = "table";
-        state.sort = null;
-        state.page = 0;
-        render();
-      });
-      return item;
-    }));
+    const entries = history.filter((entry) => entry !== state.result);
+    historyPanel.hidden = entries.length === 0;
+    historyList.replaceChildren(...entries.map(buildHistoryEntry));
   }
 
   function renderChart(result) {
