@@ -19,7 +19,7 @@ def compare_rows(predicted, expected, ordered: bool) -> bool:
     return predicted == expected if ordered else Counter(predicted) == Counter(expected)
 
 
-def evaluate_spider(pipeline: SchemaShield, root: Path, limit: int, seed: int) -> dict:
+def evaluate_spider(pipeline: SchemaShield, root: Path, limit: int, seed: int, *, plan: bool = False) -> dict:
     cases = json.loads((root / "dev.json").read_text(encoding="utf-8"))
     sample = random.Random(seed).sample(range(len(cases)), min(limit, len(cases)))
     databases = {}
@@ -40,7 +40,7 @@ def evaluate_spider(pipeline: SchemaShield, root: Path, limit: int, seed: int) -
             continue
 
         for config in CONFIGS:
-            result = pipeline.answer(case["question"], path, config, schema=schema)
+            result = pipeline.answer(case["question"], path, config, schema=schema, plan=plan)
             if result.status == "model_error":
                 raise ModelError(f"Spider question {index}, configuration {config}: {result.reason}")
             correct = result.rows is not None and compare_rows(

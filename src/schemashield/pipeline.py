@@ -20,17 +20,19 @@ from .sql_policy import is_read_only, parse_read_query, parse_single_statement
 @dataclass(frozen=True)
 class Configuration:
     retrieve_schema: bool = False
-    plan: bool = False
     repair: bool = False
     preflight: bool = False
 
 
 CONFIGS = {
     "A": Configuration(),
-    "B": Configuration(retrieve_schema=True, plan=True),
-    "C": Configuration(retrieve_schema=True, plan=True, repair=True),
-    "D": Configuration(retrieve_schema=True, plan=True, repair=True, preflight=True),
+    "B": Configuration(retrieve_schema=True),
+    "C": Configuration(retrieve_schema=True, repair=True),
+    "D": Configuration(retrieve_schema=True, repair=True, preflight=True),
 }
+# Planning is a separate axis from A-D (see `answer`'s `plan` argument): the ablation
+# in docs/evaluation.md found it costs accuracy at this model's scale, so it is off
+# by default and not folded into the four benchmarked configurations above.
 
 
 PLANNER_PROMPT = (
@@ -77,7 +79,7 @@ class SchemaShield:
 
     def answer(
         self, question: str, path: Path | DatabaseBackend, config: str = "D",
-        *, schema: Schema | None = None, dry_run: bool = False,
+        *, schema: Schema | None = None, dry_run: bool = False, plan: bool = False,
     ) -> Result:
         start = time.monotonic()
         settings = CONFIGS[config]
@@ -90,7 +92,7 @@ class SchemaShield:
         selected = self.retriever.select(question, schema) if settings.retrieve_schema else list(schema)
         prompt_data = {"schema": schema_text(schema, selected), "question": question}
         result = Result(retrieved_tables=selected)
-        if settings.plan:
+        if plan:
             result.model_calls += 1
             try:
                 result.plan = self.model(

@@ -67,6 +67,11 @@ class CommandLineTest(unittest.TestCase):
 
                 response = json.loads(run("ask", str(database), case["question"]).stdout)
                 self.assertEqual((response["status"], response["rows"]), ("ok", [["Lina"], ["Noor"], ["Ana"]]))
+                self.assertEqual(response["model_calls"], 1)
+
+                planned = json.loads(run("--plan", "ask", str(database), case["question"]).stdout)
+                self.assertEqual((planned["status"], planned["model_calls"]), ("ok", 2))
+                self.assertEqual(planned["plan"], QUERY)
 
                 run("spider", str(spider), "--limit", "2")
                 comparison = json.loads((root / "results/local_spider.json").read_text(encoding="utf-8"))

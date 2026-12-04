@@ -41,12 +41,12 @@ def write_report(path: Path, report: dict) -> None:
 
 
 def ask_questions(
-    pipeline: SchemaShield, database: DatabaseBackend, question: str | None, config: str,
+    pipeline: SchemaShield, database: DatabaseBackend, question: str | None, config: str, *, plan: bool = False,
 ) -> int:
     schema = database.load_schema()
 
     def show(text: str) -> bool:
-        result = pipeline.answer(text, database, config, schema=schema)
+        result = pipeline.answer(text, database, config, schema=schema, plan=plan)
         print(json.dumps(asdict(result), indent=2, default=str, ensure_ascii=True))
         return result.status != "model_error"
 
@@ -66,6 +66,11 @@ def make_parser() -> argparse.ArgumentParser:
     parser.add_argument("--model", default=os.getenv("SCHEMASHIELD_MODEL"))
     parser.add_argument("--embedding-model", help="Optional Sentence Transformers model name")
     parser.add_argument("--repair-mode", choices=REPAIR_MODES, default="legacy")
+    parser.add_argument(
+        "--plan", action="store_true",
+        help="Add a Planner call before generation (see docs/evaluation.md; off by default, it costs accuracy "
+        "at small model scales)",
+    )
     commands = parser.add_subparsers(dest="command", required=True)
 
     ask = commands.add_parser("ask", help="Query an SQLite database")
@@ -115,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             pipeline = SchemaShield(model, SchemaRetriever(args.embedding_model), repair_mode=args.repair_mode)
             if args.command == "ask":
-                return ask_questions(pipeline, SQLiteBackend(args.database), args.question, args.config)
+                return ask_questions(pipeline, SQLiteBackend(args.database), args.question, args.config, plan=args.plan)
             if args.command == "ask-postgres":
                 dsn = os.getenv("SCHEMASHIELD_PG_DSN")
                 if not dsn:
@@ -126,9 +131,9 @@ def main(argv: list[str] | None = None) -> int:
                     if exc.name != "psycopg":
                         raise
                     raise BackendError("Install the PostgreSQL dependencies with pip install 'schemashield[postgres]'.") from exc
-                return ask_questions(pipeline, PostgresBackend(dsn, args.schema), args.question, args.config)
-            report = evaluate_spider(pipeline, args.directory, args.limit, args.seed)
-            report.update(embedding_model=args.embedding_model, repair_mode=args.repair_mode)
+                return ask_questions(pipeline, PostgresBackend(dsn, args.schema), args.question, args.config, plan=args.plan)
+            report = evaluate_spider(pipeline, args.directory, args.limit, args.seed, plan=args.plan)
+            report.update(embedding_model=args.embedding_model, repair_mode=args.repair_mode, plan=args.plan)
 
         report["model"] = args.model
         write_report(args.output, report)

@@ -77,19 +77,19 @@ SchemaShield implements the six-component framework from the project proposal (`
 | Stage | Does | Code |
 | --- | --- | --- |
 | Retrieval | Picks relevant tables and their foreign-key neighbors | `src/schemashield/retrieval.py` |
-| Planner | A dedicated LLM call that drafts a short query strategy before any SQL is written | `src/schemashield/pipeline.py` |
-| Generator | An LLM call that turns the question and plan into one candidate SQL statement | `src/schemashield/pipeline.py` |
+| Planner | A dedicated LLM call that drafts a short query strategy before any SQL is written -- implemented and tested, opt-in via `plan=True` / `--plan` | `src/schemashield/pipeline.py` |
+| Generator | An LLM call that turns the question (and the plan, when requested) into one candidate SQL statement | `src/schemashield/pipeline.py` |
 | Gatekeeper | Parses the candidate and rejects anything but a single read-only statement | `src/schemashield/sql_policy.py` |
 | Sandbox | Executes only inside a read-only SQLite file or PostgreSQL transaction | `src/schemashield/backends/` |
 | Repair Agent | Rewrites a failed candidate from the database's own error message, bounded to one retry | `src/schemashield/repair.py` |
 
-Configurations A-D (below) are an ablation over these stages, not four unrelated code paths. See [Architecture](docs/architecture.md) for the full diagram and the stage-by-stage breakdown.
+Configurations A-D (below) are an ablation over Retrieval, Repair, and preflight validation, matching the proposal's section 3 exactly. The Planner is a fifth, independent switch layered on top of any of them -- see [Architecture](docs/architecture.md) for why it defaults to off.
 
 ## Evaluation
 
-The recorded Spider run used the same 40 questions across four configurations, on the pre-Planner pipeline: the full-schema baseline scored 23/40, retrieval scored 26/40, and the repair and full configurations each scored 25/40. The paired repair follow-up recorded zero correct recoveries on 13 failed queries. The CLI defaults to the original repair strategy and exposes experimental guided repair through `--repair-mode guided`.
+The recorded Spider run used the same 40 questions across four configurations: the full-schema baseline scored 23/40, retrieval scored 26/40, and the repair and full configurations each scored 25/40. The paired repair follow-up recorded zero correct recoveries on 13 failed queries. The CLI defaults to the original repair strategy and exposes experimental guided repair through `--repair-mode guided`.
 
-Since then, a Planner stage was added to match the proposal's architecture (see below); re-measuring it found the Planner is a required component but measurably costs accuracy at this model's scale (23/20, 26/19, 25/20, 25/20 for A/B/C/D). Kept and documented honestly rather than discarded -- see "Adding a Planner stage" in the [benchmark guide](docs/evaluation.md) for the full ablation and the reasoning.
+A Planner stage was added to match the proposal's architecture (see above) and is fully implemented and tested, but it ships off by default: measuring it found it costs accuracy at this model's scale (23/20, 26/19, 25/20, 25/20 for A/B/C/D with `--plan`), so the configuration that ships keeps the numbers above. See "Adding a Planner stage" in the [benchmark guide](docs/evaluation.md) for the full ablation and the reasoning.
 
 - [Benchmark guide](docs/evaluation.md)
 - [Word benchmark report](docs/reports/SchemaShield_Benchmark_Results.docx)

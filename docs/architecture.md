@@ -30,6 +30,8 @@ flowchart LR
 
 The Planner and Generator are deliberately two separate model calls rather than one combined prompt: the Planner never sees SQL syntax in its own instructions and is scored only on an unstructured strategy, while the Generator is scored only on producing one valid statement. This keeps each call's responsibility narrow and lets the plan be inspected on its own (`Result.plan`) independently of the SQL it produced.
 
+The Planner is implemented and tested, but it is **opt-in** (`SchemaShield.answer(..., plan=True)`, or `--plan` on the CLI) rather than wired into any of the four benchmarked configurations below. The ablation in `docs/evaluation.md` found it costs execution accuracy at this project's model scale (two independent attempts, both regressions), so the configuration that ships -- and the one the dashboard and CLI use by default -- does not call it. The component exists to satisfy the proposal's architecture and is exercised by its own tests and its own documented experiment, not folded into the headline A-D numbers.
+
 ## Module boundaries
 
 | Module | Responsibility |
@@ -45,16 +47,16 @@ The Planner and Generator are deliberately two separate model calls rather than 
 
 ## Configurations as an ablation over these stages
 
-Each lettered configuration in `pipeline.py::CONFIGS` turns stages on cumulatively, so the four-way comparison in the proposal is literally an ablation of the diagram above:
+Each lettered configuration in `pipeline.py::CONFIGS` turns stages on cumulatively, matching the proposal's section 3 definitions exactly, so the four-way comparison is literally an ablation of the diagram above:
 
-| Config | Retrieval | Planner | Generator | Repair Agent | Preflight (Gatekeeper + Sandbox dry-check) |
-| --- | --- | --- | --- | --- | --- |
-| A — direct prompting | off (full schema) | off | on | off | off |
-| B — schema-aware retrieval | on | on | on | off | off |
-| C — retrieval with self-correction | on | on | on | on | off |
-| D — complete framework | on | on | on | on | on |
+| Config | Retrieval | Generator | Repair Agent | Preflight (Gatekeeper + Sandbox dry-check) |
+| --- | --- | --- | --- | --- |
+| A — direct prompting | off (full schema) | on | off | off |
+| B — schema-aware retrieval | on | on | off | off |
+| C — retrieval with self-correction | on | on | on | off |
+| D — complete framework | on | on | on | on |
 
-The Gatekeeper itself (parsing and the read-only AST check) is not optional in any configuration — every candidate, in every configuration, passes through `parse_read_query` before it can reach the Sandbox. What configuration D adds on top of C is the preflight `EXPLAIN` pass, which lets schema-resolution errors (not just execution errors) trigger the Repair Agent.
+The Gatekeeper itself (parsing and the read-only AST check) is not optional in any configuration — every candidate, in every configuration, passes through `parse_read_query` before it can reach the Sandbox. What configuration D adds on top of C is the preflight `EXPLAIN` pass, which lets schema-resolution errors (not just execution errors) trigger the Repair Agent. The Planner is a fifth, independent switch (`plan=True`) layered on top of any of A-D; it is off in the numbers above for the reason given in the previous section.
 
 ## Query handling
 
@@ -62,4 +64,4 @@ The pipeline applies the SQL policy to every candidate. SQLite opens database fi
 
 C and D allow one retry by default after eligible database execution errors. Guided mode also uses eligible schema-resolution diagnostics from preflight. Policy rejections, parser failures, and resource limits end the attempt. The result exposes the model-call count, attempted repairs, status, elapsed time, the Planner's strategy text, and any first repair diagnostic.
 
-The model provider receives the question, selected schema metadata, the plan (when the configuration enables one), and retry context when applicable. SchemaShield expects dedicated, trusted database schemas and a PostgreSQL login with only the grants needed for querying. Production access control and deployment depend on the surrounding environment.
+The model provider receives the question, selected schema metadata, the plan (when `plan=True` is requested), and retry context when applicable. SchemaShield expects dedicated, trusted database schemas and a PostgreSQL login with only the grants needed for querying. Production access control and deployment depend on the surrounding environment.

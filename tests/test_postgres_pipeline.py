@@ -42,7 +42,7 @@ class PostgresSmokeTest(unittest.TestCase):
     def test_renamed_schema_detects_stale_column_and_exposes_current_column(self):
         pipeline = SchemaShield(lambda *_: "SELECT e.name" + JOIN, repair_mode="guided")
         stale = pipeline.answer(QUESTION, self.renamed)
-        self.assertEqual((stale.status, stale.model_calls), ("invalid_sql", 3), stale.reason)
+        self.assertEqual((stale.status, stale.model_calls), ("invalid_sql", 2), stale.reason)
         self.assertIn("does not exist", stale.first_repair_error)
 
         def model(_system, user):
@@ -66,13 +66,13 @@ class PostgresSmokeTest(unittest.TestCase):
     def test_policy_rejects_a_schema_change(self):
         pipeline = SchemaShield(lambda *_: "ALTER TABLE employees RENAME TO staff")
         result = pipeline.answer("Rename the employees table to staff.", self.demo)
-        self.assertEqual((result.status, result.model_calls), ("rejected", 2))
+        self.assertEqual((result.status, result.model_calls), ("rejected", 1))
         self.assertIn("employees", self.demo.load_schema())
 
     def test_policy_rejects_a_table_in_the_other_dataset(self):
         pipeline = SchemaShield(lambda *_: "SELECT display_name FROM schemashield_renamed.employees")
         result = pipeline.answer("List names from the other dataset.", self.demo)
-        self.assertEqual((result.status, result.model_calls), ("rejected", 2))
+        self.assertEqual((result.status, result.model_calls), ("rejected", 1))
 
     def test_database_transaction_is_read_only(self):
         with self.demo.connect() as db:
