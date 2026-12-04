@@ -2,24 +2,40 @@
 
 SchemaShield separates model orchestration from database execution. The CLI prepares a model client and a database adapter, then passes each question to the pipeline.
 
+The pipeline implements the six-stage framework from the project proposal (`docs/reference/SchemaShield_MLTA_Proposal.pdf`) as six cooperating components, each with its own responsibility, prompt, and failure mode:
+
 ```mermaid
 flowchart LR
-    Question --> Retrieval[Schema retrieval]
+    Question --> Retrieval[Retrieval]
     Metadata[Readable schema] --> Retrieval
-    Retrieval --> Model[SQL generation]
-    Model --> Policy[Read-only AST policy]
-    Policy --> Backend[Database preflight and execution]
-    Backend --> Result[SQL, rows, and status]
-    Backend -->|Eligible error| Repair[Bounded repair]
-    Repair --> Model
+    Retrieval --> Planner[Planner]
+    Planner --> Generator[Generator]
+    Generator --> Gatekeeper[Gatekeeper]
+    Gatekeeper --> Sandbox[Sandbox]
+    Sandbox --> Result[SQL, rows, and status]
+    Sandbox -->|Eligible error| Repair[Repair Agent]
+    Repair --> Generator
 ```
+
+## Proposal components to code
+
+| Diagram box | Role | Implementation |
+| --- | --- | --- |
+| Retrieval | Select relevant tables and foreign-key neighbors from the schema | `retrieval.py::SchemaRetriever.select` |
+| Planner | A distinct LLM call that drafts a short query strategy (tables, join path, filters) from the retrieved schema, before any SQL is written | `pipeline.py::PLANNER_PROMPT`, called in `SchemaShield.answer` |
+| Generator | An LLM call that turns the question (and, when present, the plan) into one candidate SQL statement | `pipeline.py::SYSTEM_PROMPT` / `PREVIEW_SYSTEM_PROMPT`, called in the same method |
+| Gatekeeper | Dialect-aware parsing plus AST-level enforcement that only a single read-only statement proceeds to execution | `sql_policy.py::parse_read_query`, `is_read_only` |
+| Sandbox | Database-specific read-only execution: SQLite's authorizer and read-only file mode, PostgreSQL's read-only transactions and scoped function allowlist | `backends/sqlite.py`, `backends/postgres.py` |
+| Repair Agent | A separately prompted retry that rewrites a failed candidate using the database's own error message, bounded to one attempt by default | `repair.py::REPAIR_PROMPT`, `repair_context`; the retry loop in `pipeline.py::SchemaShield.answer` |
+
+The Planner and Generator are deliberately two separate model calls rather than one combined prompt: the Planner never sees SQL syntax in its own instructions and is scored only on an unstructured strategy, while the Generator is scored only on producing one valid statement. This keeps each call's responsibility narrow and lets the plan be inspected on its own (`Result.plan`) independently of the SQL it produced.
 
 ## Module boundaries
 
 | Module | Responsibility |
 | --- | --- |
 | `contracts` | Shared result, schema, and database interfaces |
-| `pipeline` | Configuration selection, generation, validation, repair budget |
+| `pipeline` | Configuration selection, planning, generation, validation, repair budget |
 | `retrieval` | Token or embedding ranking, expanded with foreign-key neighbors |
 | `repair` | Retry instructions and column-location hints |
 | `models` | Chat-completions requests and response handling |
@@ -27,10 +43,23 @@ flowchart LR
 | `backends` | Schema discovery, database-specific preflight, execution policy, and result limits |
 | `evaluation` | Seeded samples, reference-result comparison, and metrics |
 
+## Configurations as an ablation over these stages
+
+Each lettered configuration in `pipeline.py::CONFIGS` turns stages on cumulatively, so the four-way comparison in the proposal is literally an ablation of the diagram above:
+
+| Config | Retrieval | Planner | Generator | Repair Agent | Preflight (Gatekeeper + Sandbox dry-check) |
+| --- | --- | --- | --- | --- | --- |
+| A — direct prompting | off (full schema) | off | on | off | off |
+| B — schema-aware retrieval | on | on | on | off | off |
+| C — retrieval with self-correction | on | on | on | on | off |
+| D — complete framework | on | on | on | on | on |
+
+The Gatekeeper itself (parsing and the read-only AST check) is not optional in any configuration — every candidate, in every configuration, passes through `parse_read_query` before it can reach the Sandbox. What configuration D adds on top of C is the preflight `EXPLAIN` pass, which lets schema-resolution errors (not just execution errors) trigger the Repair Agent.
+
 ## Query handling
 
 The pipeline applies the SQL policy to every candidate. SQLite opens database files in read-only mode and uses an authorizer to restrict table access and callable functions. PostgreSQL uses read-only transactions, schema-scoped tables, a restricted function list, and a named cursor to fetch up to the row cap. Both adapters limit query time. Configuration D preflights the query with the database engine's `EXPLAIN`.
 
-C and D allow one retry by default after eligible database execution errors. Guided mode also uses eligible schema-resolution diagnostics from preflight. Policy rejections, parser failures, and resource limits end the attempt. The result exposes the model-call count, attempted repairs, status, elapsed time, and any first repair diagnostic.
+C and D allow one retry by default after eligible database execution errors. Guided mode also uses eligible schema-resolution diagnostics from preflight. Policy rejections, parser failures, and resource limits end the attempt. The result exposes the model-call count, attempted repairs, status, elapsed time, the Planner's strategy text, and any first repair diagnostic.
 
-The model provider receives the question, selected schema metadata, and retry context when applicable. SchemaShield expects dedicated, trusted database schemas and a PostgreSQL login with only the grants needed for querying. Production access control and deployment depend on the surrounding environment.
+The model provider receives the question, selected schema metadata, the plan (when the configuration enables one), and retry context when applicable. SchemaShield expects dedicated, trusted database schemas and a PostgreSQL login with only the grants needed for querying. Production access control and deployment depend on the surrounding environment.

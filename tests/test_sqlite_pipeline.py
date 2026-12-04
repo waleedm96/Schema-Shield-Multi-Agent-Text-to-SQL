@@ -31,6 +31,27 @@ class SchemaShieldSmokeTest(unittest.TestCase):
         names = SchemaRetriever(top_k=1).select("List employees", load_schema(self.path))
         self.assertEqual(names, ["employees", "teams"])
 
+    def test_planner_runs_before_generation_for_schema_aware_configs(self):
+        calls = []
+
+        def model(system, user):
+            calls.append((system, json.loads(user)))
+            return "Join employees to teams on team_id." if len(calls) == 1 else QUERY
+
+        result = SchemaShield(model).answer(QUESTION, self.path, "D")
+        self.assertEqual((result.status, result.model_calls), ("ok", 2))
+        self.assertEqual(result.plan, "Join employees to teams on team_id.")
+        planner_system, planner_prompt = calls[0]
+        self.assertIn("strategy", planner_system)
+        self.assertNotIn("plan", planner_prompt)
+        generator_system, generator_prompt = calls[1]
+        self.assertNotIn("strategy", generator_system)
+        self.assertEqual(generator_prompt["plan"], "Join employees to teams on team_id.")
+
+    def test_planner_is_skipped_for_the_direct_prompting_baseline(self):
+        result = SchemaShield(lambda *_: QUERY).answer(QUESTION, self.path, "A")
+        self.assertEqual((result.status, result.plan, result.model_calls), ("ok", "", 1))
+
     def test_repair_uses_database_feedback(self):
         def model(_system, user):
             prompt = json.loads(user)
@@ -40,20 +61,21 @@ class SchemaShieldSmokeTest(unittest.TestCase):
             return QUERY
 
         pipeline = SchemaShield(model)
-        for config in ("A", "B"):
+        expected_calls = {"A": 1, "B": 2}
+        for config, calls in expected_calls.items():
             with self.subTest(config=config):
                 result = pipeline.answer(QUESTION, self.path, config)
-                self.assertEqual((result.status, result.model_calls), ("execution_error", 1))
+                self.assertEqual((result.status, result.model_calls), ("execution_error", calls))
         for config in ("C", "D"):
             with self.subTest(config=config):
                 result = pipeline.answer(QUESTION, self.path, config)
-                self.assertEqual((result.status, result.model_calls, result.repair_attempts), ("ok", 2, 1))
+                self.assertEqual((result.status, result.model_calls, result.repair_attempts), ("ok", 3, 1))
                 self.assertEqual(result.rows, [("Ana",), ("Lina",)])
 
     def test_repair_budget_is_bounded(self):
         pipeline = SchemaShield(lambda *_: "SELECT abs(-9223372036854775808)")
         result = pipeline.answer(QUESTION, self.path)
-        self.assertEqual((result.status, result.model_calls, result.repair_attempts), ("execution_error", 2, 1))
+        self.assertEqual((result.status, result.model_calls, result.repair_attempts), ("execution_error", 3, 1))
 
     def test_schema_validation_catches_stale_identifiers(self):
         pipeline = SchemaShield(lambda *_: "SELECT full_name FROM employees", repair_mode="legacy")
@@ -74,14 +96,18 @@ class SchemaShieldSmokeTest(unittest.TestCase):
 
         pipeline = SchemaShield(model, SchemaRetriever(top_k=1), repair_mode="guided")
         result = pipeline.answer("List employees", self.path)
-        self.assertEqual((result.status, result.model_calls), ("ok", 2))
+        self.assertEqual((result.status, result.model_calls), ("ok", 3))
         self.assertEqual(result.first_repair_error, "no such column: quantity")
 
     def test_repaired_candidate_must_pass_same_read_only_policy(self):
-        replies = iter(("SELECT full_name FROM employees", "ALTER TABLE employees RENAME TO staff"))
+        replies = iter((
+            "Plan: not used for this check",
+            "SELECT full_name FROM employees",
+            "ALTER TABLE employees RENAME TO staff",
+        ))
         pipeline = SchemaShield(lambda *_: next(replies), repair_mode="guided")
         result = pipeline.answer("List employee names", self.path)
-        self.assertEqual((result.status, result.model_calls, result.repair_attempts), ("rejected", 2, 1))
+        self.assertEqual((result.status, result.model_calls, result.repair_attempts), ("rejected", 3, 1))
         self.assertIn("employees", load_schema(self.path))
 
     def test_schema_validation_accepts_legacy_spider_literals(self):

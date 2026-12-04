@@ -4,9 +4,9 @@
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 ![Tests: 24 passing](https://img.shields.io/badge/tests-24%20passing-brightgreen)
 
-Multi-agent Text-to-SQL system that generates, validates, and refines schema-aware SQL from natural-language questions.
+A security-aware, self-repairing multi-agent LLM framework for reliable text-to-SQL.
 
-SchemaShield converts natural-language questions into read-only SQL for SQLite and PostgreSQL. The Flask dashboard displays live results, the PostgreSQL data dictionary, and execution history.
+SchemaShield converts natural-language questions into read-only SQL for SQLite and PostgreSQL through six cooperating stages -- Retrieval, Planner, Generator, Gatekeeper, Sandbox, and a Repair Agent -- instead of one undifferentiated prompt. The Flask dashboard displays live results, the PostgreSQL data dictionary, and execution history.
 
 ## Open the dashboard
 
@@ -70,9 +70,26 @@ Omit the question to open an interactive prompt. The CLI prints the SQL, executi
 | `results/` | Recorded benchmark data and run provenance |
 | `.github/workflows/` | Package build and SQLite and PostgreSQL checks |
 
+## Architecture
+
+SchemaShield implements the six-component framework from the project proposal (`docs/reference/SchemaShield_MLTA_Proposal.pdf`) as six real, separately testable stages:
+
+| Stage | Does | Code |
+| --- | --- | --- |
+| Retrieval | Picks relevant tables and their foreign-key neighbors | `src/schemashield/retrieval.py` |
+| Planner | A dedicated LLM call that drafts a short query strategy before any SQL is written | `src/schemashield/pipeline.py` |
+| Generator | An LLM call that turns the question and plan into one candidate SQL statement | `src/schemashield/pipeline.py` |
+| Gatekeeper | Parses the candidate and rejects anything but a single read-only statement | `src/schemashield/sql_policy.py` |
+| Sandbox | Executes only inside a read-only SQLite file or PostgreSQL transaction | `src/schemashield/backends/` |
+| Repair Agent | Rewrites a failed candidate from the database's own error message, bounded to one retry | `src/schemashield/repair.py` |
+
+Configurations A-D (below) are an ablation over these stages, not four unrelated code paths. See [Architecture](docs/architecture.md) for the full diagram and the stage-by-stage breakdown.
+
 ## Evaluation
 
-The recorded Spider run used the same 40 questions across four configurations. The full-schema baseline scored 23/40, retrieval scored 26/40, and the repair and full configurations each scored 25/40. The paired repair follow-up recorded zero correct recoveries on 13 failed queries. The CLI defaults to the original repair strategy and exposes experimental guided repair through `--repair-mode guided`.
+The recorded Spider run used the same 40 questions across four configurations, on the pre-Planner pipeline: the full-schema baseline scored 23/40, retrieval scored 26/40, and the repair and full configurations each scored 25/40. The paired repair follow-up recorded zero correct recoveries on 13 failed queries. The CLI defaults to the original repair strategy and exposes experimental guided repair through `--repair-mode guided`.
+
+Since then, a Planner stage was added to match the proposal's architecture (see below); re-measuring it found the Planner is a required component but measurably costs accuracy at this model's scale (23/20, 26/19, 25/20, 25/20 for A/B/C/D). Kept and documented honestly rather than discarded -- see "Adding a Planner stage" in the [benchmark guide](docs/evaluation.md) for the full ablation and the reasoning.
 
 - [Benchmark guide](docs/evaluation.md)
 - [Word benchmark report](docs/reports/SchemaShield_Benchmark_Results.docx)

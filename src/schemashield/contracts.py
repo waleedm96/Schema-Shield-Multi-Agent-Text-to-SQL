@@ -48,6 +48,7 @@ class Result:
     first_repair_error: str = ""
     parsed: bool = False
     is_read_only: bool = True
+    plan: str = ""
     elapsed_ms: float = 0.0
 
     @property

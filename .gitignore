@@ -12,3 +12,5 @@ data/
 !/results/spider.json
 !/results/repair_first_pass.json
 !/results/repair_revised.json
+!/results/local_spider_planner.json
+!/results/local_spider_planner_v2.json
