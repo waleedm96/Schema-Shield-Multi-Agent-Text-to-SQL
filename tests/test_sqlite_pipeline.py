@@ -76,6 +76,17 @@ class SchemaShieldSmokeTest(unittest.TestCase):
         result = pipeline.answer(QUESTION, self.path)
         self.assertEqual((result.status, result.model_calls, result.repair_attempts), ("execution_error", 2, 1))
 
+    def test_empty_result_hint_flags_a_case_mismatched_literal(self):
+        pipeline = SchemaShield(lambda *_: "SELECT * FROM employees WHERE name = 'lina'")
+        result = pipeline.answer("Find lina", self.path, "A")
+        self.assertEqual((result.status, result.rows), ("ok", []))
+        self.assertIn("'Lina' exists", result.hint)
+
+    def test_empty_result_hint_is_silent_without_a_confident_match(self):
+        pipeline = SchemaShield(lambda *_: "SELECT * FROM employees WHERE name = 'Zzzzz'")
+        result = pipeline.answer("Find Zzzzz", self.path, "A")
+        self.assertEqual((result.status, result.rows, result.hint), ("ok", [], ""))
+
     def test_schema_validation_catches_stale_identifiers(self):
         pipeline = SchemaShield(lambda *_: "SELECT full_name FROM employees", repair_mode="legacy")
         result = pipeline.answer("List names", self.path, "D")

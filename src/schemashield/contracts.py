@@ -22,9 +22,10 @@ Rows = list[tuple]
 class RowSet(list[tuple]):
     """Result rows with column labels provided by the database driver."""
 
-    def __init__(self, rows=(), columns: tuple[str, ...] = ()):
+    def __init__(self, rows=(), columns: tuple[str, ...] = (), *, truncated: bool = False):
         super().__init__(rows)
         self.columns = columns
+        self.truncated = truncated
 
 
 class DatabaseBackend(Protocol):
@@ -50,6 +51,7 @@ class Result:
     is_read_only: bool = True
     plan: str = ""
     elapsed_ms: float = 0.0
+    hint: str = ""
 
     @property
     def columns(self) -> tuple[str, ...]:

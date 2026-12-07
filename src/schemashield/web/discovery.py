@@ -11,16 +11,23 @@ from ..errors import QueryRejected
 from .catalog import data_dictionary
 
 TABLE = r"(?P<table>[a-z0-9_][a-z0-9_ .-]*)"
+LEAD = r"(?:list|ist|show|display|give me|tell me|i want(?: to know)?|i need(?: to know)?|i would like(?: to know)?)"
+WH_LEAD = r"(?:what|which) (?:is |are )?(?:the )?"
+FILLER = r"(?:please |all |every )?(?:the )?"
 CATALOG_PATTERNS = {
-    "list": r"(?:list|ist|show|display|give me) (?:me )?(?:all )?(?:the )?(?:database )?tables"
-            r"|(?:what|which) tables (?:are(?: available| there)?|exist)",
+    "list": rf"{LEAD} (?:me )?(?:all )?(?:the )?(?:database )?tables"
+            rf"|(?:what|which) tables (?:are(?: available| there)?|exist)",
     "count": r"(?:how many (?:database )?tables(?: are(?: there)?| exist)?|count (?:the )?(?:database )?tables)",
-    "columns": rf"(?:describe (?:the table )?|(?:list|show|display) (?:me )?(?:the )?(?:columns|fields) "
-               rf"(?:for|in|of|from) (?:the table )?|what columns (?:are in|does) ){TABLE}",
-    "keys": rf"(?:list|show|display) (?:me )?(?:the )?(?:relationships|keys|foreign keys) "
-            rf"(?:for|in|of) (?:the table )?{TABLE}",
+    "columns": rf"(?:describe {FILLER}|{LEAD} (?:me )?{FILLER}(?:columns|fields)(?: names?)? "
+               rf"(?:for|in|of|from) {FILLER}|{WH_LEAD}(?:columns|fields)(?: names?)? "
+               rf"(?:are in|does|for|in|of) {FILLER}){TABLE}",
+    "primary_key": rf"(?:{LEAD} (?:me )?{FILLER}(?:primary keys?|pks?)(?: names?)? (?:for|in|of) {FILLER}"
+                   rf"|{WH_LEAD}(?:primary keys?|pks?)(?: names?)? (?:for|in|of) {FILLER}){TABLE}",
+    "keys": rf"(?:{LEAD} (?:me )?{FILLER}(?:relationships|keys|foreign keys?|fks?)(?: names?)? "
+            rf"(?:for|in|of) {FILLER}|{WH_LEAD}(?:relationships|keys|foreign keys?|fks?)(?: names?)? "
+            rf"(?:for|in|of) {FILLER}){TABLE}",
     "row_count": rf"(?:how many (?:rows|records) (?:are )?(?:there )?(?:in|does) |"
-                 rf"count (?:the )?(?:rows|records) in )(?:the table )?{TABLE}",
+                 rf"count (?:the )?(?:rows|records) in ){FILLER}{TABLE}",
 }
 
 
@@ -39,7 +46,8 @@ def catalog_intent(question: str, schema_name: str) -> tuple[str, str | None] | 
             if name:
                 if re.search(r" (?:by|and|where|with) ", name):
                     continue
-                name = re.sub(r"^(?:the )| (?:table|have|has)$", "", name).replace(" ", "_")
+                name = re.sub(r"^(?:the |a |an |tables? )+", "", name)
+                name = re.sub(r" (?:tables?|have|has)$", "", name).replace(" ", "_")
                 prefix = schema_name.casefold() + "."
                 if name.startswith(prefix):
                     name = name[len(prefix):]
@@ -58,7 +66,9 @@ def catalog_result(backend: PostgresBackend, action: str, table_name: str | None
     if action == "count":
         return dict(data, title="Table count", columns=["table_count"], rows=[(len(tables),)])
     if table_name not in tables:
-        raise QueryRejected(f"'{table_name}' is not a readable table in {backend.schema_name}. Browse the table list to find its name.")
+        guesses = sorted(name for name in tables if table_name in name or name in table_name)
+        hint = f" Did you mean: {', '.join(guesses)}?" if guesses else ""
+        raise QueryRejected(f"'{table_name}' is not a readable table in {backend.schema_name}.{hint} Browse the table list to find its name.")
 
     table = tables[table_name]
     data.update(title=table_name, description=table["description"], catalog_table=table_name)
@@ -69,14 +79,27 @@ def catalog_result(backend: PostgresBackend, action: str, table_name: str | None
         statement = query.sql(dialect=backend.dialect)
         rows = backend.execute(query, statement, backend.load_schema(), preflight=True)
         return dict(data, title=f"Row count for {table_name}", sql=statement, columns=rows.columns, rows=rows)
-    if action == "keys":
+    if action == "primary_key":
+        pk_columns = [column["name"] for column in table["columns"] if column["primary_key"]]
         return dict(
-            data, title=f"Relationships for {table_name}",
-            columns=["source_table", "source_columns", "target_table", "target_columns"],
-            rows=[
-                (rel["source_table"], ", ".join(rel["source_columns"]), rel["target_table"], ", ".join(rel["target_columns"]))
-                for rel in relationships if table_name in (rel["source_table"], rel["target_table"])
-            ],
+            data, title=f"Primary key for {table_name}",
+            columns=["primary_key_column(s)"],
+            rows=[(", ".join(pk_columns),)] if pk_columns else [],
+        )
+    if action == "keys":
+        outgoing = [
+            ("Foreign key", ", ".join(rel["source_columns"]), rel["target_table"], ", ".join(rel["target_columns"]))
+            for rel in relationships if rel["source_table"] == table_name
+        ]
+        incoming = [
+            ("Referenced by", ", ".join(rel["target_columns"]), rel["source_table"], ", ".join(rel["source_columns"]))
+            for rel in relationships if rel["target_table"] == table_name
+        ]
+        return dict(
+            data, title=f"Keys for {table_name}",
+            description=f"{table_name}'s own foreign keys, then the other tables that reference it.",
+            columns=["relationship", f"{table_name} column(s)", "other table", "other table column(s)"],
+            rows=outgoing + incoming,
         )
     return dict(data, title=f"Columns in {table_name}", columns=["column_name", "data_type", "nullable", "attributes"], rows=[
         (column["name"], column["type"], "Yes" if column["nullable"] else "No", ", ".join(flag for flag, applies in (

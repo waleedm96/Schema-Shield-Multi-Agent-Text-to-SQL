@@ -12,7 +12,7 @@ from sqlglot import exp
 from .backends.sqlite import SQLiteBackend
 from .contracts import DatabaseBackend, Model, Result, Schema
 from .errors import DatabaseQueryError, ExecutionLimit, InvalidSQL, ModelError, QueryRejected, SchemaResolutionError
-from .repair import REPAIR_MODES, REPAIR_PROMPT, repair_context
+from .repair import REPAIR_MODES, REPAIR_PROMPT, ground_empty_result, repair_context
 from .retrieval import SchemaRetriever, schema_text
 from .sql_policy import is_read_only, parse_read_query, parse_single_statement
 
@@ -156,5 +156,7 @@ class SchemaShield:
             else:
                 result.status, result.reason = "ok", ""
                 break
+        if not dry_run and result.status == "ok" and not result.rows:
+            result.hint = ground_empty_result(backend, query, schema)
         result.elapsed_ms = (time.monotonic() - start) * 1000
         return result

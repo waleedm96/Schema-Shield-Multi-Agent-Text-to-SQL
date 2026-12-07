@@ -39,7 +39,7 @@ REPORTS = {
     "support_sla": 10,
 }
 HOST = "127.0.0.1"
-PORT = 55432
+PORT = 51432
 DATABASE = "schemashield_enterprise"
 ADMIN = "schemashield_admin"
 READER = "schemashield_reader"

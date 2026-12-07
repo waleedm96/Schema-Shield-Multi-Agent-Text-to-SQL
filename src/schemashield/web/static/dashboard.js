@@ -123,7 +123,7 @@ function createResultsPanel() {
   if (!initialData) return null;
 
   const state = {result: JSON.parse(initialData.textContent), pane: "table", sort: null, page: 0, busy: false};
-  const pageSize = 8;
+  const pageSize = 10;
   const table = get("results-table");
   const reportButtons = [...document.querySelectorAll("[data-report]")];
   const controls = [get("run-generated-sql"), get("export-csv"), ...reportButtons];
@@ -132,7 +132,7 @@ function createResultsPanel() {
   const historyList = get("history-list");
   const timeFormat = new Intl.DateTimeFormat("en", {hour: "numeric", minute: "2-digit"});
 
-  const historyRowCap = 8;
+  const historyRowCap = 10;
 
   function buildHistoryEntry(entry) {
     const failed = entry.status !== "ok";
@@ -144,7 +144,8 @@ function createResultsPanel() {
     const summary = node("summary");
     summary.append(
       node("span", entry.title, "history-entry-title"),
-      node("span", failed ? "Issue" : "Completed", `badge ${failed ? "badge-red" : "badge-green"}`),
+      node("span", failed ? "Issue" : isDraft ? "Not run" : "Completed",
+        `badge ${failed ? "badge-red" : isDraft ? "badge-blue" : "badge-green"}`),
       node("span", timeFormat.format(entry.ranAt), "history-item-meta"),
     );
     details.append(summary);

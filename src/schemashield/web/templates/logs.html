@@ -20,16 +20,18 @@
       <thead><tr><th scope="col">Query or report</th><th scope="col">Outcome</th><th scope="col">Rows</th><th scope="col">Time</th><th scope="col">Started (Paris)</th></tr></thead>
       <tbody>
       {% for entry in entries %}
+        {% set is_draft = entry.source == 'question' and entry.status == 'ok' %}
         <tr id="run-{{ entry.id }}">
           <td>
             <details>
               <summary><strong>{{ entry.title }}</strong><span>{{ {'report': 'Saved report', 'catalog': 'Catalog lookup', 'sql': 'Direct SQL'}.get(entry.source, 'Question') }}</span></summary>
               {% if entry.reason %}<p class="log-reason">{{ entry.reason }}</p>{% endif %}
+              {% if is_draft %}<p class="muted">The question generated this SQL but did not run it -- "Ask" only validates a query. Use the workspace's "Run this query" action, or Direct SQL, to execute it and get real rows.</p>{% endif %}
               {% if entry.sql %}<pre>{{ entry.sql }}</pre>{% elif entry.source == 'catalog' %}<p class="muted">This lookup used the live data dictionary.</p>{% else %}<p class="muted">No SQL was returned.</p>{% endif %}
             </details>
           </td>
-          <td><span class="badge {{ 'badge-green' if entry.status == 'ok' else 'badge-red' }}">{{ 'Completed' if entry.status == 'ok' else entry.status | replace('_', ' ') | capitalize }}</span></td>
-          <td>{{ entry.result_rows if entry.result_rows is not none else '—' }}</td>
+          <td><span class="badge {{ 'badge-blue' if is_draft else 'badge-green' if entry.status == 'ok' else 'badge-red' }}">{{ 'Not run' if is_draft else 'Completed' if entry.status == 'ok' else entry.status | replace('_', ' ') | capitalize }}</span></td>
+          <td>{{ '—' if is_draft else (entry.result_rows if entry.result_rows is not none else '—') }}</td>
           <td>{{ "%.2f" | format(entry.elapsed_ms / 1000) }} s</td>
           <td><time datetime="{{ entry.started_at }}">{{ entry.started_at }}</time></td>
         </tr>

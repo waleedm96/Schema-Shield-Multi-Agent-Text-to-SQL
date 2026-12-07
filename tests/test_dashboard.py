@@ -25,6 +25,9 @@ class DashboardTest(unittest.TestCase):
             "Show foreign keys for carriers": ("keys", "carriers"),
             "How many rows are in carriers?": ("row_count", "carriers"),
             "Describe sales orders by region": None,
+            "i want all the columns names of tables order": ("columns", "order"),
+            "tell me FK of sales_orders table": ("keys", "sales_orders"),
+            "tell me PK of sales_orders table": ("primary_key", "sales_orders"),
         }
         for question, expected in cases.items():
             with self.subTest(question=question):
@@ -63,3 +66,21 @@ class DashboardTest(unittest.TestCase):
             successes = reopened.get("/logs?status=ok").get_data(as_text=True)
             self.assertIn("Order count", successes)
             self.assertIn("SELECT count(*) FROM sales_orders", successes)
+
+    def test_english_questions_starting_with_select_are_not_run_as_sql(self):
+        from schemashield.web import create_app
+
+        asked = []
+
+        def answer(question, _backend, dry_run=False):
+            asked.append(question)
+            return Result(status="ok", sql="SELECT * FROM customers", rows=RowSet([], ()))
+
+        pipeline = SimpleNamespace(answer=answer)
+        backend = SimpleNamespace(dialect="postgres")
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            client = create_app(backend, pipeline, root, root / "dashboard.sqlite").test_client()
+            result = client.post("/api/ask", json={"question": "Select all the customers"}).json
+            self.assertEqual(result["source"], "question")
+            self.assertEqual(asked, ["Select all the customers"])

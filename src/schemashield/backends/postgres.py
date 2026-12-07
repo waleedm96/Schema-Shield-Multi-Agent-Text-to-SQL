@@ -131,7 +131,10 @@ class PostgresBackend:
         except (UnsupportedError, RecursionError) as exc:
             raise InvalidSQL("PostgreSQL could not render the parsed query.") from exc
 
-    def execute(self, query: exp.Query, _sql_text: str, schema: Schema, *, preflight: bool, dry_run: bool = False) -> RowSet:
+    def execute(
+        self, query: exp.Query, _sql_text: str, schema: Schema, *, preflight: bool, dry_run: bool = False,
+        on_overflow: str = "raise",
+    ) -> RowSet:
         statement = self.prepare_query(query, schema)
         preparing = False
         try:
@@ -150,6 +153,8 @@ class PostgresBackend:
                     rows = cursor.fetchmany(10_001)
                     columns = tuple(column.name for column in cursor.description or ())
                 if len(rows) > 10_000:
+                    if on_overflow == "truncate":
+                        return RowSet(rows[:10_000], columns, truncated=True)
                     raise ExecutionLimit("The query exceeded the row limit.")
                 return RowSet(rows, columns)
         except psycopg.Error as exc:
