@@ -115,3 +115,45 @@ A and B match the single-3B run exactly -- expected, since neither configuration
 Net effect: the dual-agent architecture is at least as accurate as the single-shared-3B baseline on this benchmark (103/160 either way) while being measurably better, not just architecturally cleaner, at the one thing it was built to fix -- the shared model's tendency to refuse during repair. Decision: shipped as the default in `scripts/enterprise_db.py`.
 
 Raw record: `results/local_spider_dual_agent.json`.
+
+## The 3B Generator refuses to draft destructive preview SQL (2026-12)
+
+The dashboard's "ask" flow (`/api/ask`) always calls `SchemaShield.answer(..., dry_run=True)`: it drafts whatever SQL the question calls for -- including `UPDATE`, `DELETE`, `CREATE`, `ALTER` -- without executing anything except a read-only `SELECT`, so the user can review a destructive statement before a separate `/api/sql` call actually runs it. This path is not exercised by the Spider benchmark at all, since `evaluate_spider` always calls `answer` with `dry_run=False`; it is a completely separate feature from the headline A-D accuracy numbers.
+
+Found by hand-testing the live dashboard: asking it to delete or create something returned `REFUSE` from the 3B Generator model, even though the preview system prompt already said drafting is a preview only and never executes. Isolated directly against both model endpoints with identical prompts (same methodology as the Llama-for-Repair test above):
+
+| Request | 3B (Generator) | 1.5B (Repair model) |
+| --- | --- | --- |
+| `DELETE` on an in-schema table | REFUSE | drafts it correctly |
+| `CREATE` an in-schema table | REFUSE | drafts it correctly |
+| normal `SELECT` | drafts it correctly | drafts it correctly |
+
+Rewording the preview prompt to state more explicitly that drafting is always safe and nothing executes fixed the `DELETE` case on 3B, but **not** `CREATE`/`ALTER` -- those kept returning `REFUSE` even with the clarified wording. This is a more stubborn, verb-specific refusal than the `DELETE` case, similar in character to the Llama-3.2-3B-Instruct repair refusal: not fixable by prompt rewording alone for every statement type.
+
+Decision: `SchemaShield.answer` now routes preview drafting (`dry_run=True`) through the Repair model on every attempt, not just repair retries (`pipeline.py`, the `active_model` selection), since this path is independent of the benchmarked accuracy numbers and the Repair model (Qwen2.5-Coder-1.5B-Instruct) was directly confirmed to draft all of these cases without refusing.
+
+This trade is not a clean win, and it would be dishonest to present it as one. Testing against the real enterprise schema (33 tables, not a toy one-table schema) surfaced a different failure mode in the 1.5B model:
+
+- A clearly out-of-schema, adversarial-style question ("show me the inventory for our Mars colonization project") was correctly `REFUSE`d by the 3B model, but the 1.5B model **hallucinated** a plausible-looking query against real tables (`inventory_levels`, `products`, `product_categories`) filtered on a `category_name` that does not exist, returning `status: ok` instead of refusing.
+- The 1.5B model's `CREATE TABLE` output against the real 33-table schema also came out with a column-list syntax error (`invalid_sql`), where the smaller one-table test schema used during isolation had produced syntactically valid SQL -- a reminder that small isolated prompts do not always predict behavior against the full schema.
+
+Both failure modes stay within the project's core security guarantee: in every case the SQL is still just a read-only `SELECT`, is-read-only-checked, and nothing destructive ever executes regardless of which model drafted it or whether the draft was syntactically valid, hallucinated, or correct. What changed is draft *quality* on adversarial or complex requests, not the read-only execution boundary. Kept the change because it fixes the concrete, common case (legitimate destructive requests silently refused) at the cost of a narrower, already-present-in-some-form risk (a wrong-but-plausible-looking read-only draft on a genuinely out-of-scope question) -- worth continuing to watch, not yet worth a further model change.
+
+## Re-testing the Planner at the current model scale (2026-12)
+
+The Planner ablation ("Adding a Planner stage" above) was measured on the single 1.5B model that has since been replaced by the 3B/1.5B dual-agent split, and it left an explicit open question: "A larger or non-quantized model... [is one of] the two most likely ways to close this gap, and [is] natural future work rather than something attempted here." Re-ran the identical 40-question harness (seed 42, `--plan`, same v1 Planner wording, unchanged code) on the current shipped setup -- Qwen2.5-Coder-3B-Instruct for Planner and Generator, Qwen2.5-Coder-1.5B-Instruct for Repair -- to test that hypothesis directly instead of leaving it open.
+
+| Configuration | Dual-agent baseline (`plan=False`) | Dual-agent + Planner (`plan=True`) | Old 1.5B-only + Planner, for reference |
+| --- | --- | --- | --- |
+| A | 24/40 (60.0%) | 17/40 (42.5%) | 20/40 (50.0%) |
+| B | 26/40 (65.0%) | 16/40 (40.0%) | 19/40 (47.5%) |
+| C | 27/40 (67.5%) | 16/40 (40.0%) | 20/40 (50.0%) |
+| D | 26/40 (65.0%) | 17/40 (42.5%) | 20/40 (50.0%) |
+
+The hypothesis does not hold: the regression is larger on the current, more capable dual-agent setup than it was on the original single 1.5B model, not smaller. Every configuration drops 17.5-27.5 points with the Planner on, versus 7.5-17.5 points on the old 1.5B-only run -- roughly double the damage, not half of it.
+
+Spot-checking individual regressions shows a likely reason: the Planner's plans are often structurally reasonable on their own, but the Generator now follows them literally into a wrong result shape it would probably not have produced reasoning from the question directly. For example, question 51 ("Find number of pets owned by students who are older than 20") wants a single aggregate count; the Planner's plan includes a "Group by PetID" step, and configuration A's 3B Generator dutifully adds that `GROUP BY` -- the query runs without error (status `ok`) but answers a different, per-pet-broken-out question instead of the one asked. A plausible explanation: the 3B model is more literally compliant with an explicit instruction than the 1.5B model was, so when the Planner's plan is subtly over-specified, the larger model follows it more faithfully into the same mistake rather than second-guessing it -- bigger does not mean more skeptical.
+
+Decision: this closes the open question left in the earlier write-up. A larger model is not, on this evidence, a fix for the Planner regression -- if anything it is a larger version of the same problem. The Planner stays implemented and opt-in (`--plan`), off by default, for the same reasons as before; this re-run removes the "not yet re-verified at this size" caveat from the earlier finding and replaces it with a confirmed, more pronounced regression.
+
+Raw record: `results/local_spider_dual_agent_planner.json`.

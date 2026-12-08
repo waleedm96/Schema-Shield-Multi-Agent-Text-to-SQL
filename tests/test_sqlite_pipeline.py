@@ -174,6 +174,26 @@ class SchemaShieldSmokeTest(unittest.TestCase):
         rejected = SchemaShield(lambda *_: sql).answer("Delete employees named A", self.path, "D")
         self.assertEqual(rejected.status, "rejected")
 
+    def test_dry_run_drafts_through_the_repair_model_not_the_generator(self):
+        # Some Generator models refuse to even draft destructive statements in
+        # preview mode, even though drafting never executes anything. Preview
+        # drafting routes through the Repair model instead, for every attempt.
+        generator_calls = []
+        sql = "DELETE FROM employees WHERE name LIKE 'A%'"
+
+        def generator(_system, user):
+            generator_calls.append(json.loads(user))
+            return "REFUSE"
+
+        def repair_model(_system, _user):
+            return sql
+
+        result = SchemaShield(generator, repair_model=repair_model).answer(
+            "Delete employees named A", self.path, "D", dry_run=True,
+        )
+        self.assertEqual((result.status, result.sql, result.rows), ("ok", sql, []))
+        self.assertEqual(generator_calls, [])
+
     def test_output_limit(self):
         with self.assertRaises(ExecutionLimit):
             execute_read_query(self.path, QUERY, load_schema(self.path), max_rows=1)

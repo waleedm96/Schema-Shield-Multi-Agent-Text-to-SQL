@@ -109,7 +109,11 @@ class SchemaShield:
         for attempt in range(repair_budget + 1):
             result.model_calls += 1
             result.repair_attempts = attempt
-            active_model = self.model if attempt == 0 else self.repair_model
+            # Preview drafting (dry_run) also uses the Repair model: the Generator
+            # model can refuse to even draft destructive statements (DELETE, CREATE,
+            # ALTER) at some model scales, even though drafting never executes
+            # anything -- see docs/evaluation.md.
+            active_model = self.model if (attempt == 0 and not dry_run) else self.repair_model
             try:
                 candidate = active_model(system, json.dumps(prompt_data, ensure_ascii=False)).strip()
             except ModelError as exc:
