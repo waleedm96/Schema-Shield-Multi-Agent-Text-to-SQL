@@ -64,6 +64,8 @@ def make_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=version("schemashield"))
     parser.add_argument("--base-url", default=os.getenv("SCHEMASHIELD_BASE_URL"))
     parser.add_argument("--model", default=os.getenv("SCHEMASHIELD_MODEL"))
+    parser.add_argument("--repair-base-url", default=os.getenv("SCHEMASHIELD_REPAIR_BASE_URL"))
+    parser.add_argument("--repair-model", default=os.getenv("SCHEMASHIELD_REPAIR_MODEL"))
     parser.add_argument("--embedding-model", help="Optional Sentence Transformers model name")
     parser.add_argument("--repair-mode", choices=REPAIR_MODES, default="legacy")
     parser.add_argument(
@@ -110,6 +112,10 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--heldout-size must be positive.")
 
     model = hosted_model(args.base_url, args.model, os.getenv("SCHEMASHIELD_API_KEY"))
+    repair_model = (
+        hosted_model(args.repair_base_url, args.repair_model, os.getenv("SCHEMASHIELD_API_KEY"))
+        if args.repair_base_url and args.repair_model else None
+    )
     try:
         if args.command == "repair":
             initial = read_json(args.replay_heldout) if args.replay_heldout else None
@@ -118,7 +124,9 @@ def main(argv: list[str] | None = None) -> int:
             )
             report.update(baseline=str(args.baseline), replayed_from=str(args.replay_heldout) if initial else None)
         else:
-            pipeline = SchemaShield(model, SchemaRetriever(args.embedding_model), repair_mode=args.repair_mode)
+            pipeline = SchemaShield(
+                model, SchemaRetriever(args.embedding_model), repair_mode=args.repair_mode, repair_model=repair_model,
+            )
             if args.command == "ask":
                 return ask_questions(pipeline, SQLiteBackend(args.database), args.question, args.config, plan=args.plan)
             if args.command == "ask-postgres":
@@ -136,6 +144,7 @@ def main(argv: list[str] | None = None) -> int:
             report.update(embedding_model=args.embedding_model, repair_mode=args.repair_mode, plan=args.plan)
 
         report["model"] = args.model
+        report["repair_model"] = args.repair_model if repair_model else args.model
         write_report(args.output, report)
         print(json.dumps(report["summary"], indent=2))
         print(f"Skipped reference queries: {len(report['skipped_reference_queries'])}")

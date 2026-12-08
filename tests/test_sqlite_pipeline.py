@@ -71,6 +71,29 @@ class SchemaShieldSmokeTest(unittest.TestCase):
                 self.assertEqual((result.status, result.model_calls, result.repair_attempts), ("ok", 2, 1))
                 self.assertEqual(result.rows, [("Ana",), ("Lina",)])
 
+    def test_repair_uses_a_dedicated_repair_model(self):
+        generator_calls = []
+        repair_calls = []
+
+        def generator(_system, user):
+            generator_calls.append(json.loads(user))
+            return "SELECT abs(-9223372036854775808)"
+
+        def repair_model(_system, user):
+            repair_calls.append(json.loads(user))
+            return QUERY
+
+        pipeline = SchemaShield(generator, repair_model=repair_model)
+        for config in ("C", "D"):
+            with self.subTest(config=config):
+                generator_calls.clear()
+                repair_calls.clear()
+                result = pipeline.answer(QUESTION, self.path, config)
+                self.assertEqual((result.status, result.model_calls, result.repair_attempts), ("ok", 2, 1))
+                self.assertEqual(len(generator_calls), 1)
+                self.assertEqual(len(repair_calls), 1)
+                self.assertIn("execution_error", repair_calls[0])
+
     def test_repair_budget_is_bounded(self):
         pipeline = SchemaShield(lambda *_: "SELECT abs(-9223372036854775808)")
         result = pipeline.answer(QUESTION, self.path)

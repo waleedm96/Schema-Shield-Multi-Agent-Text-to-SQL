@@ -81,15 +81,17 @@ SchemaShield implements the six-component framework from the project proposal (`
 | Generator | An LLM call that turns the question (and the plan, when requested) into one candidate SQL statement | `src/schemashield/pipeline.py` |
 | Gatekeeper | Parses the candidate and rejects anything but a single read-only statement | `src/schemashield/sql_policy.py` |
 | Sandbox | Executes only inside a read-only SQLite file or PostgreSQL transaction | `src/schemashield/backends/` |
-| Repair Agent | Rewrites a failed candidate from the database's own error message, bounded to one retry | `src/schemashield/repair.py` |
+| Repair Agent | Rewrites a failed candidate from the database's own error message, bounded to one retry, using its own dedicated model | `src/schemashield/repair.py` |
 
 Configurations A-D (below) are an ablation over Retrieval, Repair, and preflight validation, matching the proposal's section 3 exactly. The Planner is a fifth, independent switch layered on top of any of them -- see [Architecture](docs/architecture.md) for why it defaults to off.
 
+Generator/Planner and Repair Agent are two independently configured models, not one model reused across roles: the shipped default runs Qwen2.5-Coder-3B-Instruct (Q4_K_M) for Generator/Planner and Qwen2.5-Coder-1.5B-Instruct (Q4_K_M) for Repair, each served from its own local llama.cpp endpoint (`SCHEMASHIELD_BASE_URL`/`SCHEMASHIELD_MODEL` and `SCHEMASHIELD_REPAIR_BASE_URL`/`SCHEMASHIELD_REPAIR_MODEL`). A different model family (Llama-3.2-3B-Instruct) was evaluated for the Repair role and rejected after live testing found it reliably refuses repair-eligible requests -- see "Llama-3.2-3B-Instruct as Repair Agent: tested and rejected" in the [benchmark guide](docs/evaluation.md).
+
 ## Evaluation
 
-The recorded Spider run used the same 40 questions across four configurations: the full-schema baseline scored 23/40, retrieval scored 26/40, and the repair and full configurations each scored 25/40. The paired repair follow-up recorded zero correct recoveries on 13 failed queries. The CLI defaults to the original repair strategy and exposes experimental guided repair through `--repair-mode guided`.
+The recorded Spider run (dual-agent: Qwen2.5-Coder-3B-Instruct for Generator/Planner, Qwen2.5-Coder-1.5B-Instruct for Repair -- the shipped default) used the same 40 questions across four configurations: the full-schema baseline scored 24/40, retrieval scored 26/40, repair scored 27/40, and the full configuration scored 26/40. The paired repair follow-up recorded zero correct recoveries on 13 failed queries. The CLI defaults to the original repair strategy and exposes experimental guided repair through `--repair-mode guided`. See "Dual-agent Spider results" in the [benchmark guide](docs/evaluation.md) for the comparison against the single-shared-3B-model run this replaced, including the one question that moved between configurations C and D and why.
 
-A Planner stage was added to match the proposal's architecture (see above) and is fully implemented and tested, but it ships off by default: measuring it found it costs accuracy at this model's scale (23/20, 26/19, 25/20, 25/20 for A/B/C/D with `--plan`), so the configuration that ships keeps the numbers above. See "Adding a Planner stage" in the [benchmark guide](docs/evaluation.md) for the full ablation and the reasoning.
+A Planner stage was added to match the proposal's architecture (see above) and is fully implemented and tested, but it ships off by default: measuring it against the original 1.5B model found it cost accuracy at that scale (23/20, 26/19, 25/20, 25/20 for A/B/C/D with `--plan`); it has not yet been re-measured against the 3B default above, so it stays off pending that follow-up. See "Adding a Planner stage" in the [benchmark guide](docs/evaluation.md) for the full ablation and the reasoning.
 
 - [Benchmark guide](docs/evaluation.md)
 - [Word benchmark report](docs/reports/SchemaShield_Benchmark_Results.docx)

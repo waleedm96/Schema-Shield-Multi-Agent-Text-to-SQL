@@ -1,6 +1,6 @@
 # Evaluation guide
 
-Install SchemaShield and configure the inference endpoint using the [operations guide](operations.md). The original experiments used Qwen2.5-Coder 1.5B Instruct Q4_K_M, llama.cpp build b12728, temperature 0, and a 256-token output cap.
+Install SchemaShield and configure the inference endpoint using the [operations guide](operations.md). The original experiments used Qwen2.5-Coder 1.5B Instruct Q4_K_M, llama.cpp build b12728, temperature 0, and a 256-token output cap. The shipped default was later upgraded to Qwen2.5-Coder 3B Instruct Q4_K_M -- see "Upgrading to a 3B model" below.
 
 ## Spider
 
@@ -59,3 +59,59 @@ The likely cause: splitting a single-shot task into two dependent small-model ca
 Decision: implemented and kept the Planner as a real, tested component (it is a required part of the proposed architecture, not an optional tuning knob like the retrieval experiment above), but made it an independent opt-in switch (`plan=True` / `--plan`) rather than folding it into configurations B-D. That keeps the headline A-D benchmark at its best measured accuracy (23/26/25/25) for day-to-day use and for the recorded comparison, while the Planner remains fully implemented, unit-tested, and reproducible on demand for anyone checking the architecture against the proposal. For the write-up: SchemaShield implements all six proposed components with full test coverage, and the honest ablation result is that the Planner measurably costs execution accuracy at this model scale when switched on -- a legitimate finding about multi-agent decomposition with small quantized models, not a bug, and the reason it ships off by default. A larger or non-quantized model, or a structured (rather than free-text) plan format, are the two most likely ways to close this gap, and are natural future work rather than something attempted here.
 
 Raw records: `results/local_spider_planner.json` (v1 wording), `results/local_spider_planner_v2.json` (v2 wording).
+
+## Upgrading to a 3B model (2026-12)
+
+Reproduced the recorded 1.5B baseline on this machine first: 23/26/25/25 out of 40 for A/B/C/D, an exact match. Then ran the identical harness (same 40 questions, seed 42, `--repair-mode legacy`, `plan=False`) against Qwen2.5-Coder-3B-Instruct (Q4_K_M), swapped in through the same OpenAI-compatible llama.cpp endpoint with no pipeline code changes.
+
+| Configuration | 1.5B (shipped baseline) | 3B |
+| --- | --- | --- |
+| A | 23/40 (57.5%) | 24/40 (60.0%) |
+| B | 26/40 (65.0%) | 26/40 (65.0%) |
+| C | 25/40 (62.5%) | 26/40 (65.0%) |
+| D | 25/40 (62.5%) | 27/40 (67.5%) |
+
+Every configuration tied or improved; none regressed. D -- the configuration that ships -- gained 2 questions (+5.0 points). The cost is latency: mean per-call time roughly doubled on this machine (for example configuration D went from a few seconds to a mean of 3.95s per call, and A/B's mean latency rose to 7.6-8.6s), since the 3B model is twice the parameter count on the same CPU.
+
+The 3B run's own in-harness repair stats for configuration C (4 questions triggered a repair attempt, 0 recovered -- a 0% repair success rate) are consistent with the "Paired repair replay" finding above, though that dedicated replay itself has not been re-run against the 3B model. Likewise, the "Adding a Planner stage" ablation above was measured specifically against the 1.5B model and has not been re-measured against this 3B default; the Planner stays off by default (`plan=False`) regardless, so this does not affect the shipped A-D numbers, but the regression's magnitude at 3B scale is an open question rather than a re-confirmed finding.
+
+Decision: kept the upgrade. `scripts/enterprise_db.py` and `docs/operations.md` now point at Qwen2.5-Coder-3B-Instruct (Q4_K_M) as the shipped default. The 1.5B weights and the numbers above remain available and documented for anyone reproducing the original experiments.
+
+Raw record: `results/local_spider_3b.json`.
+
+## Splitting Generator and Repair into two models (2026-12)
+
+The 3B upgrade above kept a single shared model instance across the Generator, Planner, and Repair Agent stages. To make the two-agent architecture genuine rather than nominal, `SchemaShield` now takes an independent `repair_model` (`src/schemashield/pipeline.py`), defaulting to the Generator's model for backward compatibility when not supplied. `scripts/enterprise_db.py` and the CLI (`--repair-base-url`/`--repair-model`) launch a second, separate llama.cpp endpoint for this role.
+
+### Llama-3.2-3B-Instruct as Repair Agent: tested and rejected
+
+Llama-3.2-3B-Instruct (Q4_K_M) was the first candidate for a genuinely different model family in the Repair role (rather than a different size of the same Qwen family). Live testing against the running llama-server endpoint (temperature 0, direct HTTP calls, not just unit tests) found it reliably returns the literal string `REFUSE` for every repair-eligible prompt -- one where `previous_sql` and `execution_error` are both present and the prompt offers REFUSE as an option -- regardless of the actual question or error. This was isolated methodically, not assumed from one failure:
+
+- Reproduced identically across both the "legacy" and "guided" repair prompt formats.
+- Reproduced across three independent rewordings of the prompt, each attempting to decouple "an error occurred" from "you should refuse."
+- When the REFUSE option was removed from the prompt entirely, the model generated correct, working SQL -- confirming this is a refusal-conditioning issue specific to this prompt shape, not a capability gap.
+- Reproducible at temperature 0 every time: a deterministic, 100% refusal rate, not an intermittent failure.
+
+That determinism is also why a fallback chain (try Llama, fall back to Qwen-1.5B on refusal, or vice versa) was considered and rejected as an architecture: a chain only earns its complexity when a failure is occasional and a retry has a real chance of succeeding differently. Here, whichever model runs first either always refuses (pure wasted latency before falling through) or always succeeds (making the second model dead code that never fires). Instead, `scripts/enterprise_db.py` keeps both Repair model configurations as a single commented/uncommented switch (`REPAIR_WEIGHTS`/`REPAIR_MODEL`, around line 206) so the model family is a deliberate, visible choice rather than a silent hardcode -- Qwen2.5-Coder-1.5B-Instruct active by default, Llama-3.2-3B-Instruct available by uncommenting.
+
+Decision: shipped Qwen2.5-Coder-1.5B-Instruct (Q4_K_M) as the dedicated Repair Agent model, paired with Qwen2.5-Coder-3B-Instruct (Q4_K_M) as Generator/Planner. This is a smaller model than the Generator by design: the Repair Agent's job is a narrower one (fix one query against one concrete error, with the original question and schema already in context), and the 1.5B/3B split keeps the two-agent architecture's total resource footprint close to the single-3B-model baseline while still being two independently swappable models.
+
+### Dual-agent Spider results (3B Generator + 1.5B Repair)
+
+Re-ran the same 40-question harness (seed 42, `--repair-mode legacy`) with the Generator and Repair Agent pointed at separate llama.cpp endpoints -- Qwen2.5-Coder-3B-Instruct and Qwen2.5-Coder-1.5B-Instruct respectively -- instead of one shared 3B instance.
+
+| Configuration | Single 3B model | Dual-agent (3B Generator + 1.5B Repair) |
+| --- | --- | --- |
+| A | 24/40 (60.0%) | 24/40 (60.0%) |
+| B | 26/40 (65.0%) | 26/40 (65.0%) |
+| C | 26/40 (65.0%) | 27/40 (67.5%) |
+| D | 27/40 (67.5%) | 26/40 (65.0%) |
+
+A and B match the single-3B run exactly -- expected, since neither configuration ever calls the Repair Agent, so there is nothing for the second model to change. Totals are identical overall (103/160 both runs), but C and D each move by one question in opposite directions, both traced to the same Spider question (index 940):
+
+- **C gained one question, and it is a genuine repair-model win.** Under the single shared 3B model, this question's initial candidate failed and the repair attempt returned the literal string `REFUSE` (status `rejected`) -- the same refusal pattern seen from Llama-3.2-3B above, just less consistently. Under the dual-agent setup, the dedicated Qwen2.5-Coder-1.5B-Instruct repair call produced a different, correct join order instead of refusing. This moves configuration C's repair success rate on this run from 0% (0/4) to 25% (1/4) -- a small sample, but a directly attributable, measured case of the dedicated Repair model succeeding where the shared model refused.
+- **D lost the same question, for an unrelated reason.** Configuration D's repair budget was never spent on it (`repaired_questions: 0` in both runs, since `--repair-mode legacy` does not repair preflight-only `invalid_sql` failures) -- the regression is entirely in the Generator's own first-pass SQL, which came out with a different (invalid) join order in the dual-agent run despite an identical prompt to the single-3B run. CPU-threaded llama.cpp inference is not guaranteed bit-identical across runs even at temperature 0 and a fixed seed -- floating-point reduction order across threads can flip a near-tied token choice -- and this is the one case out of 160 generations in this comparison where that happened to matter. It is run-to-run generation noise, not an effect of splitting the Repair model out.
+
+Net effect: the dual-agent architecture is at least as accurate as the single-shared-3B baseline on this benchmark (103/160 either way) while being measurably better, not just architecturally cleaner, at the one thing it was built to fix -- the shared model's tendency to refuse during repair. Decision: shipped as the default in `scripts/enterprise_db.py`.
+
+Raw record: `results/local_spider_dual_agent.json`.

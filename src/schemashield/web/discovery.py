@@ -65,10 +65,14 @@ def catalog_result(backend: PostgresBackend, action: str, table_name: str | None
         ], list_tables=True)
     if action == "count":
         return dict(data, title="Table count", columns=["table_count"], rows=[(len(tables),)])
+    if table_name is None:
+        raise QueryRejected(f"Which table did you mean? Browse the table list in {backend.schema_name} first.")
     if table_name not in tables:
         guesses = sorted(name for name in tables if table_name in name or name in table_name)
         hint = f" Did you mean: {', '.join(guesses)}?" if guesses else ""
-        raise QueryRejected(f"'{table_name}' is not a readable table in {backend.schema_name}.{hint} Browse the table list to find its name.")
+        raise QueryRejected(
+            f"'{table_name}' is not a readable table in {backend.schema_name}.{hint} Browse the table list to find its name."
+        )
 
     table = tables[table_name]
     data.update(title=table_name, description=table["description"], catalog_table=table_name)

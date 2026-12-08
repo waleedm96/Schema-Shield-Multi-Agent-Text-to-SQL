@@ -4,29 +4,36 @@
 
 | Environment variable | Purpose |
 | --- | --- |
-| `SCHEMASHIELD_BASE_URL` | Chat-completions API base URL, commonly ending in `/v1` |
-| `SCHEMASHIELD_MODEL` | Model ID served by the endpoint |
-| `SCHEMASHIELD_API_KEY` | Optional provider authentication credential |
+| `SCHEMASHIELD_BASE_URL` | Chat-completions API base URL for the Generator/Planner model, commonly ending in `/v1` |
+| `SCHEMASHIELD_MODEL` | Model ID served by the Generator/Planner endpoint |
+| `SCHEMASHIELD_REPAIR_BASE_URL` | Chat-completions API base URL for the dedicated Repair Agent model. Optional -- if unset, Repair Agent reuses the Generator model |
+| `SCHEMASHIELD_REPAIR_MODEL` | Model ID served by the Repair Agent endpoint |
+| `SCHEMASHIELD_API_KEY` | Optional provider authentication credential, shared by both endpoints |
 | `SCHEMASHIELD_PG_DSN` | PostgreSQL connection string for the read-only login |
 
-The CLI also accepts `--base-url` and `--model` before the subcommand. Supply credentials through the process environment. Keep local model downloads and databases in the ignored `.runtime/` and `data/` directories.
+The CLI also accepts `--base-url`/`--model` and `--repair-base-url`/`--repair-model` before the subcommand. Supply credentials through the process environment. Keep local model downloads and databases in the ignored `.runtime/` and `data/` directories.
 
-## Reuse the local model
+## Reuse the local models
 
-In the prepared Windows workspace, start the model from a separate PowerShell session.
+SchemaShield runs two separate local models: Qwen2.5-Coder-3B-Instruct handles Generation and Planning, and a smaller, independently-loaded Qwen2.5-Coder-1.5B-Instruct handles Repair -- a genuinely different model instance, not the same weights reused. In the prepared Windows workspace, start each from its own PowerShell session.
 
 ```powershell
-.\.runtime\llama\llama-server.exe -m .\.runtime\qwen2.5-coder-1.5b-instruct-q4_k_m.gguf --alias Qwen2.5-Coder-1.5B-Instruct-Q4_K_M --host 127.0.0.1 --port 8080 -c 8192 -t 7 -np 1 -ngl 0
+.\.runtime\llama\llama-server.exe -m .\.runtime\qwen2.5-coder-3b-instruct-q4_k_m.gguf --alias Qwen2.5-Coder-3B-Instruct-Q4_K_M --host 127.0.0.1 --port 8080 -c 8192 -t 7 -np 1 -ngl 0
+.\.runtime\llama\llama-server.exe -m .\.runtime\qwen2.5-coder-1.5b-instruct-q4_k_m.gguf --alias Qwen2.5-Coder-1.5B-Instruct-Q4_K_M --host 127.0.0.1 --port 8081 -c 8192 -t 7 -np 1 -ngl 0
 ```
 
-Point the CLI to the running local endpoint.
+Point the CLI to both running local endpoints.
 
 ```powershell
 $env:SCHEMASHIELD_BASE_URL = 'http://127.0.0.1:8080/v1'
-$env:SCHEMASHIELD_MODEL = 'Qwen2.5-Coder-1.5B-Instruct-Q4_K_M'
+$env:SCHEMASHIELD_MODEL = 'Qwen2.5-Coder-3B-Instruct-Q4_K_M'
+$env:SCHEMASHIELD_REPAIR_BASE_URL = 'http://127.0.0.1:8081/v1'
+$env:SCHEMASHIELD_REPAIR_MODEL = 'Qwen2.5-Coder-1.5B-Instruct-Q4_K_M'
 ```
 
-On another machine, obtain [llama.cpp](https://github.com/ggml-org/llama.cpp) and the [Qwen model weights](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF), or use any compatible endpoint.
+`scripts/enterprise_db.py`'s `dashboard` and `ask-postgres` commands start both servers automatically when these variables aren't already set. Leaving the repair variables unset (CLI use outside that script) falls back to a single shared model for both roles -- see the [evaluation guide](evaluation.md) for the two-model decision, including a tested alternative (Llama-3.2-3B-Instruct) that was tried and rejected for the Repair role.
+
+On another machine, obtain [llama.cpp](https://github.com/ggml-org/llama.cpp) and the [Qwen2.5-Coder-3B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct-GGUF) and [Qwen2.5-Coder-1.5B-Instruct-GGUF](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF) weights, or use any compatible endpoints.
 
 ## Persistent enterprise PostgreSQL database
 

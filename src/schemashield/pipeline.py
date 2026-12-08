@@ -66,13 +66,14 @@ PREVIEW_SYSTEM_PROMPT = (
 class SchemaShield:
     def __init__(
         self, model: Model, retriever: SchemaRetriever | None = None, max_repairs: int = 1,
-        *, repair_mode: str = "legacy",
+        *, repair_mode: str = "legacy", repair_model: Model | None = None,
     ):
         if max_repairs < 0:
             raise ValueError("max_repairs must be non-negative")
         if repair_mode not in REPAIR_MODES:
             raise ValueError(f"Unknown repair mode: {repair_mode}")
         self.model = model
+        self.repair_model = repair_model or model
         self.retriever = retriever or SchemaRetriever()
         self.max_repairs = max_repairs
         self.repair_mode = repair_mode
@@ -108,8 +109,9 @@ class SchemaShield:
         for attempt in range(repair_budget + 1):
             result.model_calls += 1
             result.repair_attempts = attempt
+            active_model = self.model if attempt == 0 else self.repair_model
             try:
-                candidate = self.model(system, json.dumps(prompt_data, ensure_ascii=False)).strip()
+                candidate = active_model(system, json.dumps(prompt_data, ensure_ascii=False)).strip()
             except ModelError as exc:
                 result.status, result.reason = "model_error", str(exc)
                 break
@@ -157,6 +159,7 @@ class SchemaShield:
                 result.status, result.reason = "ok", ""
                 break
         if not dry_run and result.status == "ok" and not result.rows:
+            assert isinstance(query, exp.Query)  # the non-dry_run branch only ever builds one via parse_read_query
             result.hint = ground_empty_result(backend, query, schema)
         result.elapsed_ms = (time.monotonic() - start) * 1000
         return result

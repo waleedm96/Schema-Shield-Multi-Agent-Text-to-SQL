@@ -203,22 +203,36 @@ def verify() -> None:
         print(f"{name}: {len(rows)} rows")
 
 
+GENERATOR_WEIGHTS = ROOT / ".runtime/qwen2.5-coder-3b-instruct-q4_k_m.gguf"
+GENERATOR_MODEL = "Qwen2.5-Coder-3B-Instruct-Q4_K_M"
+
+# Repair model: pick ONE of the two pairs below by commenting/uncommenting it.
+# Qwen2.5-Coder-1.5B-Instruct is the shipped default — tested and confirmed to
+# repair successfully. Llama-3.2-3B-Instruct was evaluated for this role and
+# reliably refuses every repair-eligible request (see docs/evaluation.md,
+# "Llama-3.2-3B-Instruct as Repair Agent: tested and rejected") — it is kept
+# here, disabled, so the choice of model family is visible and swappable
+# rather than silently hardcoded.
+
+REPAIR_WEIGHTS = ROOT / ".runtime/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf"
+REPAIR_MODEL = "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M"
+
+# REPAIR_WEIGHTS = ROOT / ".runtime/llama-3.2-3b-instruct-q4_k_m.gguf"
+# REPAIR_MODEL = "Llama-3.2-3B-Instruct-Q4_K_M"
+
+
 @contextmanager
-def inference_environment(env: dict[str, str]):
-    if env.get("SCHEMASHIELD_BASE_URL") and env.get("SCHEMASHIELD_MODEL"):
-        yield env
-        return
+def _local_model_server(weights: Path, model: str, log_name: str):
     binary = ROOT / ".runtime/llama/llama-server.exe"
-    weights = ROOT / ".runtime/qwen2.5-coder-1.5b-instruct-q4_k_m.gguf"
     if not binary.is_file() or not weights.is_file():
-        raise RuntimeError("Configure SCHEMASHIELD_BASE_URL and SCHEMASHIELD_MODEL to use an inference endpoint.")
+        raise RuntimeError(f"Missing llama.cpp binary or weights for {model}.")
     with socket.socket() as listener:
         listener.bind((HOST, 0))
         port = listener.getsockname()[1]
     url = f"http://{HOST}:{port}"
-    model = "Qwen2.5-Coder-1.5B-Instruct-Q4_K_M"
     print(f"Starting the local {model} model.", file=sys.stderr, flush=True)
-    with (STATE / "model.log").open("wb") as log:
+    log_path = STATE / log_name
+    with log_path.open("wb") as log:
         process = subprocess.Popen(
             [str(binary), "-m", str(weights), "--alias", model, "--host", HOST, "--port",
              str(port), "-c", "8192", "-t", "7", "-np", "1", "-ngl", "0"],
@@ -233,12 +247,26 @@ def inference_environment(env: dict[str, str]):
                 except (URLError, TimeoutError):
                     time.sleep(0.5)
             else:
-                raise RuntimeError(f"Local model could not start. See {STATE / 'model.log'}.")
-            yield dict(env, SCHEMASHIELD_BASE_URL=url + "/v1", SCHEMASHIELD_MODEL=model)
+                raise RuntimeError(f"Local model could not start. See {log_path}.")
+            yield url + "/v1"
         finally:
             if process.poll() is None:
                 process.terminate()
                 process.wait(timeout=15)
+
+
+@contextmanager
+def inference_environment(env: dict[str, str]):
+    if env.get("SCHEMASHIELD_BASE_URL") and env.get("SCHEMASHIELD_MODEL"):
+        yield env
+        return
+    with _local_model_server(GENERATOR_WEIGHTS, GENERATOR_MODEL, "model.log") as generator_url:
+        result = dict(env, SCHEMASHIELD_BASE_URL=generator_url, SCHEMASHIELD_MODEL=GENERATOR_MODEL)
+        if env.get("SCHEMASHIELD_REPAIR_BASE_URL") and env.get("SCHEMASHIELD_REPAIR_MODEL"):
+            yield result
+            return
+        with _local_model_server(REPAIR_WEIGHTS, REPAIR_MODEL, "model_repair.log") as repair_url:
+            yield dict(result, SCHEMASHIELD_REPAIR_BASE_URL=repair_url, SCHEMASHIELD_REPAIR_MODEL=REPAIR_MODEL)
 
 
 def ask(question: str | None, config: str) -> int:
@@ -263,8 +291,13 @@ def dashboard(port: int) -> None:
         model = hosted_model(
             env["SCHEMASHIELD_BASE_URL"], env["SCHEMASHIELD_MODEL"], env.get("SCHEMASHIELD_API_KEY"),
         )
+        repair_model = None
+        if env.get("SCHEMASHIELD_REPAIR_BASE_URL") and env.get("SCHEMASHIELD_REPAIR_MODEL"):
+            repair_model = hosted_model(
+                env["SCHEMASHIELD_REPAIR_BASE_URL"], env["SCHEMASHIELD_REPAIR_MODEL"], env.get("SCHEMASHIELD_API_KEY"),
+            )
         app = create_app(
-            PostgresBackend(connection(READER), SCHEMA), SchemaShield(model),
+            PostgresBackend(connection(READER), SCHEMA), SchemaShield(model, repair_model=repair_model),
             DATASET / "reports", STATE / "dashboard.sqlite",
         )
         print(f"SchemaShield dashboard: http://{HOST}:{port}", flush=True)

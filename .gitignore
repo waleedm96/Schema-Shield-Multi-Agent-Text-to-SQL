@@ -14,3 +14,5 @@ data/
 !/results/repair_revised.json
 !/results/local_spider_planner.json
 !/results/local_spider_planner_v2.json
+!/results/local_spider_3b.json
+!/results/local_spider_dual_agent.json
