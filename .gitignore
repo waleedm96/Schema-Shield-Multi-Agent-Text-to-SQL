@@ -17,3 +17,11 @@ data/
 !/results/local_spider_3b.json
 !/results/local_spider_dual_agent.json
 !/results/local_spider_dual_agent_planner.json
+
+# Editor and Office temp files
+~$*
+.mypy_cache/
+.ruff_cache/
+
+# Presentation files stay local
+Presentation/
